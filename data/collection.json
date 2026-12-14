@@ -1907,6 +1907,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:17.765Z"
+  },
+  {
+   "id": "f02b266875ec",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-029",
+   "name": "Emolga",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "029",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/029/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:18.082Z"
   }
  ],
  "collections": [
