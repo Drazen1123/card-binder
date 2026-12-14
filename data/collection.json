@@ -1565,6 +1565,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:38:43.776Z"
+  },
+  {
+   "id": "9c45ecc0b3b3",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-019",
+   "name": "Tympole",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "019",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/019/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.3,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:09.828Z"
   }
  ],
  "collections": [
