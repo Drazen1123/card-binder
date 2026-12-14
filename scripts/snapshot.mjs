@@ -45,7 +45,7 @@ if (prices.stats.ok === 0 && prices.stats.failed > 0 && rawCount > 0) {
   process.exit(1);
 }
 
-const summary = summarize(items, prices);
+const summary = summarize(items, prices, collection.collections || []);
 await writeJSON('prices.json', prices);
 if (items.length) {
   await writeJSON('history.json', appendSnapshot(history, summary, todayISO()));
