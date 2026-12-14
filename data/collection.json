@@ -3484,6 +3484,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:52:46.151Z"
+  },
+  {
+   "id": "7f8eeed80a47",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-073",
+   "name": "Unfezant",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "073",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/073/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:52:46.503Z"
   }
  ],
  "collections": [
