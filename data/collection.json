@@ -2553,6 +2553,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:46:02.144Z"
+  },
+  {
+   "id": "dc3c0a5d9c16",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-047",
+   "name": "Timburr",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "047",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/047/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.25,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:46:02.694Z"
   }
  ],
  "collections": [
