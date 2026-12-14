@@ -1470,6 +1470,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:38:08.172Z"
+  },
+  {
+   "id": "2619e18bd4ab",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-017",
+   "name": "Panpour",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "017",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/017/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.13,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:38:29.418Z"
   }
  ],
  "collections": [
