@@ -2458,6 +2458,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:45:12.701Z"
+  },
+  {
+   "id": "634c9affbbb8",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-044",
+   "name": "Meloetta ex",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "044",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/044/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.52,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:45:20.420Z"
   }
  ],
  "collections": [
