@@ -3351,6 +3351,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:51:56.105Z"
+  },
+  {
+   "id": "ef0b15dfd808",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-070",
+   "name": "Haxorus",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "070",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/070/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.4,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:51:55.587Z"
   }
  ],
  "collections": [
