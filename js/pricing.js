@@ -285,6 +285,33 @@ function tcgdexVariants(pricing) {
   return out;
 }
 
+// Some sets also have their reverse holo in special patterns, each a separate card to collect:
+// a Poké Ball or a Master Ball in the foil (Prismatic Evolutions, Black Bolt, White Flare).
+// TCGdex lists them, with their own prices, only in `variants_detailed`.
+export const BALLS = { pokeball: 'Poké Ball', masterball: 'Master Ball' };
+
+/** The ball-pattern printings of a TCGdex card: [{ finish, key, label, price, currency }] (price may be null). */
+export function ballVariants(c) {
+  const out = [];
+  for (const v of c?.variants_detailed || []) {
+    // stamped (league, staff...) and jumbo copies are promos, not part of the set
+    if (!BALLS[v.foil] || v.stamp || (v.size && v.size !== 'standard') || out.some((o) => o.finish === v.foil)) continue;
+    const tp = v.pricing?.tcgplayer;
+    const o = tp && (tp.holofoil || tp['reverse-holofoil'] || Object.values(tp).find((x) => x && typeof x === 'object'));
+    const cm = v.pricing?.cardmarket;
+    const usd = o?.marketPrice ?? o?.midPrice;
+    const eur = cm && (cm['trend-holo'] || cm.trend || cm['avg-holo'] || cm.avg);
+    out.push({
+      finish: v.foil,
+      key: `${v.foil}-reverse-holofoil`,
+      label: `${BALLS[v.foil]} Reverse Holo`,
+      price: usd > 0 ? usd : eur > 0 ? eur : null,
+      currency: usd > 0 ? 'USD' : 'EUR',
+    });
+  }
+  return out;
+}
+
 function ptcgVariants(card) {
   const out = [];
   for (const [key, o] of Object.entries(card.tcgplayer?.prices || {})) {
@@ -318,7 +345,7 @@ export async function getCard(source, id, { apiKey } = {}) {
   return {
     source: 'tcgdex', id: c.id, name: c.name, number: c.localId, setId: c.set?.id, setName: c.set?.name,
     image: c.image ? `${c.image}/low.webp` : null, imageLarge: c.image ? `${c.image}/high.webp` : null,
-    variants: tcgdexVariants(c.pricing),
+    variants: [...tcgdexVariants(c.pricing), ...ballVariants(c).filter((v) => v.price > 0).map(({ finish, ...v }) => v)],
     updated: c.pricing?.tcgplayer?.updated || c.pricing?.cardmarket?.updated || null,
   };
 }
@@ -357,14 +384,16 @@ export const itemValue = (item, prices) => round2(unitValue(item, prices) * (Num
 
 // ---------------------------------------------------------------- finishes (for master sets)
 
-export const FINISHES = ['normal', 'holo', 'reverse', 'firstEdition'];
-export const FINISH_LABELS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', firstEdition: '1st Edition' };
-export const FINISH_SHORT = { normal: 'N', holo: 'H', reverse: 'R', firstEdition: '1st' };
+export const FINISHES = ['normal', 'holo', 'reverse', 'pokeball', 'masterball', 'firstEdition'];
+export const FINISH_LABELS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', pokeball: 'Poké Ball', masterball: 'Master Ball', firstEdition: '1st Edition' };
+export const FINISH_SHORT = { normal: 'N', holo: 'H', reverse: 'R', pokeball: 'PB', masterball: 'MB', firstEdition: '1st' };
 
-/** Which printing a price key describes: "reverse-holofoil" -> reverse, "1st-edition-holofoil" -> firstEdition. */
+/** Which printing a price key describes: "reverse-holofoil" -> reverse, "pokeball-reverse-holofoil" -> pokeball. */
 export function finishOf(key = '') {
   const k = String(key).toLowerCase();
   if (/1st|first/.test(k)) return 'firstEdition';
+  if (/master/.test(k)) return 'masterball';
+  if (/poke/.test(k)) return 'pokeball';
   if (/reverse/.test(k)) return 'reverse';
   if (/holo/.test(k)) return 'holo';
   return 'normal';

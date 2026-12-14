@@ -406,6 +406,7 @@ function renderNewCollection(el) {
         <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. Paldean Fates"></label>
         <div id="setList" class="set-list"></div>
         <label class="check"><input type="checkbox" name="includeReverse" checked> Count reverse holos</label>
+        <label class="check"><input type="checkbox" name="includeBalls" checked> Count Poké Ball &amp; Master Ball patterns (sets that have them)</label>
         <label class="check"><input type="checkbox" name="includeFirstEdition"> Count 1st Edition (vintage sets)</label>
       </div>
       <label>Name<input name="name" required autocapitalize="words" placeholder="Trade binder"></label>
@@ -420,7 +421,7 @@ function renderNewCollection(el) {
     const master = f.kind.value === 'master';
     $('#masterFields', el).hidden = !master;
     $('#kindHint', el).textContent = master
-      ? 'Every card of one set in every version (normal, holo, reverse holo). Scanning only looks for cards from this set, and it shows what you’re missing.'
+      ? 'Every card of one set in every version (normal, holo, reverse holo, Poké Ball and Master Ball patterns). Scanning only looks for cards from this set, and it shows what you’re missing.'
       : 'Any group you like: a binder, a deck, cards for trade, one Pokémon…';
     f.name.placeholder = master ? 'Paldean Fates master set' : 'Trade binder';
   };
@@ -440,7 +441,7 @@ function renderNewCollection(el) {
       kind: master ? 'master' : 'custom',
       excludeFromMain: f.excludeFromMain.checked,
       ...(master
-        ? { setId: set.id, setName: set.name, setLogo: set.logo ? `${set.logo}.webp` : null, includeReverse: f.includeReverse.checked, includeFirstEdition: f.includeFirstEdition.checked }
+        ? { setId: set.id, setName: set.name, setLogo: set.logo ? `${set.logo}.webp` : null, includeReverse: f.includeReverse.checked, includeBalls: f.includeBalls.checked, includeFirstEdition: f.includeFirstEdition.checked }
         : {}),
     };
     await busy(e.submitter, () => store.createCollection(c));
@@ -507,6 +508,7 @@ function renderCol(el, id) {
         ${
           master
             ? `<label class="check"><input type="checkbox" name="includeReverse" ${c.includeReverse !== false ? 'checked' : ''}> Count reverse holos</label>
+               <label class="check"><input type="checkbox" name="includeBalls" ${c.includeBalls !== false ? 'checked' : ''}> Count Poké Ball &amp; Master Ball patterns</label>
                <label class="check"><input type="checkbox" name="includeFirstEdition" ${c.includeFirstEdition ? 'checked' : ''}> Count 1st Edition</label>`
             : ''
         }
@@ -529,7 +531,7 @@ function renderCol(el, id) {
     e.preventDefault();
     const f = e.target;
     const patch = { name: f.name.value.trim(), excludeFromMain: f.excludeFromMain.checked };
-    if (master) Object.assign(patch, { includeReverse: f.includeReverse.checked, includeFirstEdition: f.includeFirstEdition.checked });
+    if (master) Object.assign(patch, { includeReverse: f.includeReverse.checked, includeBalls: f.includeBalls.checked, includeFirstEdition: f.includeFirstEdition.checked });
     await busy(e.submitter, () => store.updateCollection(c.id, patch));
     toast('Saved');
   });

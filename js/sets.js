@@ -1,12 +1,13 @@
 // Sets and master-set checklists.
 //
 // A master set is every card in a set in every printing it was made in: normal, holo,
-// reverse holo (and 1st Edition for vintage sets, if you want those). TCGdex lists which
+// reverse holo, the Poké Ball and Master Ball patterns some sets have (Prismatic Evolutions,
+// Black Bolt, White Flare), and 1st Edition for vintage sets, if you want those. TCGdex lists which
 // printings exist for each card, but only on the card itself, so a checklist needs one
 // request per card the first time (~200 requests, 10-20 seconds). The result is kept on the
 // phone: printings never change, and prices are refreshed when the copy is a week old.
 
-import { FINISHES, finishOf, itemFinish, toUSD, getEurUsd, round2 } from './pricing.js';
+import { FINISHES, BALLS, ballVariants, finishOf, itemFinish, toUSD, getEurUsd, round2 } from './pricing.js';
 
 const TCGDEX = 'https://api.tcgdex.net/v2/en';
 const WEEK = 7 * 864e5;
@@ -37,7 +38,7 @@ const lsSet = (k, v) => {
     localStorage.setItem(k, JSON.stringify(v));
   } catch {
     // Storage full: drop old checklists and try once more.
-    Object.keys(localStorage).filter((x) => x.startsWith('chk2:')).forEach((x) => localStorage.removeItem(x));
+    Object.keys(localStorage).filter((x) => /^chk\d:/.test(x)).forEach((x) => localStorage.removeItem(x));
     try {
       localStorage.setItem(k, JSON.stringify(v));
     } catch {}
@@ -97,9 +98,13 @@ function finishPrices(pricing, eurUsd) {
  * Checklist of a set: every card with the printings it exists in and a price for each.
  * { set, cards: [{ id, localId, name, image, finishes: ['normal','reverse'], prices: { normal: {key, usd} } }] }
  */
+// chk3: checklists made before the ball patterns were known are fetched again
+const CHK = 'chk3:';
+for (const k of Object.keys(localStorage)) if (/^chk[12]:/.test(k)) localStorage.removeItem(k);
+
 export async function getChecklist(setId, onProgress = () => {}) {
   const set = await getSet(setId);
-  const cached = lsGet(`chk2:${setId}`);
+  const cached = lsGet(CHK + setId);
   if (cached && Date.now() - cached.at < WEEK && cached.cards.length === set.cards.length) return { set, cards: cached.cards };
   const eurUsd = await getEurUsd();
   const old = new Map((cached?.cards || []).map((c) => [c.id, c]));
@@ -116,9 +121,11 @@ export async function getChecklist(setId, onProgress = () => {}) {
           c = await getJSON(`${TCGDEX}/cards/${encodeURIComponent(brief.id)}`);
         } catch {}
         const v = c?.variants || {};
-        let finishes = FINISHES.filter((f) => v[f]);
+        const balls = ballVariants(c);
+        let finishes = FINISHES.filter((f) => v[f] || balls.some((b) => b.finish === f));
         if (!finishes.length) finishes = old.get(brief.id)?.finishes || ['normal'];
         const prices = c ? finishPrices(c.pricing, eurUsd) : old.get(brief.id)?.prices || {};
+        for (const b of balls) if (b.price > 0) prices[b.finish] = { key: b.key, usd: toUSD(b.price, b.currency, eurUsd) };
         // TCGdex sometimes flags a common as normal AND holo (a holo exists only in some promo
         // product). When TCGplayer sells just one of the two, trust that.
         const tp = c?.pricing?.tcgplayer;
@@ -132,13 +139,15 @@ export async function getChecklist(setId, onProgress = () => {}) {
       }
     }),
   );
-  lsSet(`chk2:${setId}`, { at: Date.now(), cards });
+  lsSet(CHK + setId, { at: Date.now(), cards });
   return { set, cards };
 }
 
 /** Which printings count toward this master set, given the collection's options. */
 export function wantedFinishes(card, col) {
-  let f = card.finishes.filter((x) => (x === 'reverse' ? col.includeReverse !== false : x === 'firstEdition' ? !!col.includeFirstEdition : true));
+  let f = card.finishes.filter((x) =>
+    x === 'reverse' ? col.includeReverse !== false : x === 'firstEdition' ? !!col.includeFirstEdition : BALLS[x] ? col.includeBalls !== false : true,
+  );
   // Vintage holos are listed as "holo" + "1st edition"; when 1st editions are excluded the
   // holo (unlimited) printing is still wanted.
   if (!f.length) f = card.finishes.filter((x) => x !== 'firstEdition').slice(0, 1);
