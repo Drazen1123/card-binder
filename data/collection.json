@@ -3674,6 +3674,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:53:47.192Z"
+  },
+  {
+   "id": "657b542529f8",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-078",
+   "name": "Braviary",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "078",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/078/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.27,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:53:47.475Z"
   }
  ],
  "collections": [
