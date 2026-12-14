@@ -4008,6 +4008,19 @@
    "includeReverse": true,
    "includeFirstEdition": false,
    "createdAt": "2026-12-14T19:17:34.224Z"
+  },
+  {
+   "id": "aea9fff422c9",
+   "name": "White Flare master set",
+   "kind": "master",
+   "excludeFromMain": false,
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "setLogo": "https://assets.tcgdex.net/en/sv/sv10.5w/logo.webp",
+   "includeReverse": true,
+   "includeBalls": true,
+   "includeFirstEdition": false,
+   "createdAt": "2026-12-14T20:13:19.096Z"
   }
  ]
 }
