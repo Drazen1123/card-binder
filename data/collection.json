@@ -155,6 +155,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:18:59.493Z"
+  },
+  {
+   "id": "6c6ffc06e598",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-003",
+   "name": "Serperior ex",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "003",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/003/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.52,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:19:07.997Z"
   }
  ],
  "collections": [
