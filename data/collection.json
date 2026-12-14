@@ -1052,6 +1052,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:35:31.586Z"
+  },
+  {
+   "id": "d045f63efcfa",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-004",
+   "name": "Pansage",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "004",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/004/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.26,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:35:32.239Z"
   }
  ],
  "collections": [
