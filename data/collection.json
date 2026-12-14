@@ -79,6 +79,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:18:49.440Z"
+  },
+  {
+   "id": "8291e1d1e67a",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-001",
+   "name": "Snivy",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "001",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/001/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.13,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:18:49.968Z"
   }
  ],
  "collections": [
