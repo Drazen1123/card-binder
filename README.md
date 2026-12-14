@@ -12,7 +12,8 @@ can watch the collection's value over time.
 - **Collections:** group cards however you like (binder, trade pile, PC…). Their value counts toward the main
   portfolio unless you tick **Leave out of main portfolio**.
 - **Master sets:** pick a set and the collection becomes a checklist of every card *and* variant (normal, holo,
-  reverse holo, 1st Edition). Scanning inside it only matches that set's cards; it shows what's missing and what
+  reverse holo, the Poké Ball and Master Ball patterns of sets like Prismatic Evolutions, Black Bolt and White Flare,
+  1st Edition; each can be switched off). Scanning inside it only matches that set's cards; it shows what's missing and what
   completing it would cost, and can copy the missing list.
 - **PSA graded:** scan or type the cert number, pick the grade, and enter your own price.
 - **Sealed:** search the set, pick the product type (booster box, ETB…), set the quantity, and enter your own price per unit.
@@ -57,7 +58,7 @@ opens the photo and search screen.
 pictures. While it does that, it downloads small images of that whole set in the background, so later cards from the
 same set are matched in under a second with no OCR. In a master set this happens when you open the scanner.
 
-**Variants can't be seen by the camera.** Holo and reverse holo look nearly alike on a phone camera, so the scanner
+**Variants can't be seen by the camera.** Holo, reverse holo and the ball patterns look nearly alike on a phone camera, so the scanner
 picks the variant: in a master set, the next one you're missing (scan the same card twice and you get the normal,
 then the reverse holo); otherwise the most common one. It's one tap to change on the strip.
 

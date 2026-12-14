@@ -7,7 +7,7 @@
 //    ~5 MB OCR download should happen once, not on every scan.
 //  - GitHub API and price APIs: never cached here (always need fresh answers).
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `binder-shell-${VERSION}`;
 const RUNTIME = `binder-runtime-${VERSION}`;
 const SHELL_FILES = [
