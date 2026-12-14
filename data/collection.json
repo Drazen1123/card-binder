@@ -3503,6 +3503,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:52:46.503Z"
+  },
+  {
+   "id": "fa26b418ae05",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-074",
+   "name": "Audino",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "074",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/074/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.24,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:52:58.017Z"
   }
  ],
  "collections": [
