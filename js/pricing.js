@@ -196,7 +196,7 @@ function tcgdexBrief(c, setName, setId) {
  *     promos whose total doesn't match a set count).
  *  3. pokemontcg.io as a fallback when TCGdex finds nothing.
  */
-export async function findCandidates({ name = '', number = '', total = '' } = {}) {
+export async function findCandidates({ name = '', number = '', total = '' } = {}, { limit = 40 } = {}) {
   const found = new Map();
   const sets = await getSets().catch(() => []);
   const setName = (id) => sets.find((s) => s.id === id)?.name || id;
@@ -238,7 +238,7 @@ export async function findCandidates({ name = '', number = '', total = '' } = {}
     r.score = (q ? nameScore(q, r.name) : 0) + (r.totalMatch ? 0.5 : 0) + (r.numberMatch ? 0.2 : 0);
   }
   results.sort((a, b) => b.score - a.score);
-  return results.slice(0, 40);
+  return results.slice(0, limit);
 }
 
 async function ptcgSearch({ name, number, total }) {
@@ -355,18 +355,82 @@ export function unitValue(item, prices) {
 
 export const itemValue = (item, prices) => round2(unitValue(item, prices) * (Number(item.qty) || 1));
 
-export function summarize(items, prices) {
+// ---------------------------------------------------------------- finishes (for master sets)
+
+export const FINISHES = ['normal', 'holo', 'reverse', 'firstEdition'];
+export const FINISH_LABELS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', firstEdition: '1st Edition' };
+export const FINISH_SHORT = { normal: 'N', holo: 'H', reverse: 'R', firstEdition: '1st' };
+
+/** Which printing a price key describes: "reverse-holofoil" -> reverse, "1st-edition-holofoil" -> firstEdition. */
+export function finishOf(key = '') {
+  const k = String(key).toLowerCase();
+  if (/1st|first/.test(k)) return 'firstEdition';
+  if (/reverse/.test(k)) return 'reverse';
+  if (/holo/.test(k)) return 'holo';
+  return 'normal';
+}
+export const itemFinish = (item) => item.finish || finishOf(item.variant);
+
+// ---------------------------------------------------------------- totals
+
+/** '_' is the group of items that aren't in any sub-collection. */
+export const UNSORTED = '_';
+const groupOf = (item, collections) =>
+  item.collectionId && collections.some((c) => c.id === item.collectionId) ? item.collectionId : UNSORTED;
+
+/**
+ * Totals for the main portfolio, plus a per-group breakdown (one group per sub-collection).
+ * Items in a collection marked "leave out of main portfolio" are counted in their group but
+ * not in `total` / `byType`. The daily snapshot stores the groups, so flipping that checkbox
+ * later re-draws the whole history consistently (see mainOf) instead of making a fake jump.
+ */
+export function summarize(items, prices, collections = []) {
+  const excluded = new Set(collections.filter((c) => c.excludeFromMain).map((c) => c.id));
   const byType = { raw: 0, graded: 0, sealed: 0 };
   const units = {};
+  const groups = {};
   let total = 0;
   for (const it of items) {
     const unit = unitValue(it, prices);
     const v = round2(unit * (Number(it.qty) || 1));
     units[it.id] = unit;
+    const g = groupOf(it, collections);
+    const grp = (groups[g] ||= { total: 0, raw: 0, graded: 0, sealed: 0 });
+    grp.total = round2(grp.total + v);
+    grp[it.type] = round2((grp[it.type] || 0) + v);
+    if (excluded.has(g)) continue;
     byType[it.type] = round2((byType[it.type] || 0) + v);
     total = round2(total + v);
   }
-  return { total, byType, items: units };
+  return { total, byType, items: units, groups };
+}
+
+/**
+ * Main-portfolio total of a (possibly old) snapshot under today's exclusion settings.
+ * Snapshots from before sub-collections existed have no groups; for those, the items now in
+ * left-out collections are subtracted using the per-item values the snapshot did record.
+ */
+export function mainOf(snapshot, collections = [], items = []) {
+  const excluded = new Set(collections.filter((c) => c.excludeFromMain).map((c) => c.id));
+  if (!snapshot.groups) {
+    const byType = { ...(snapshot.byType || {}) };
+    let total = snapshot.total || 0;
+    for (const it of items) {
+      if (!excluded.has(it.collectionId) || snapshot.items?.[it.id] == null) continue;
+      const v = snapshot.items[it.id] * (Number(it.qty) || 1);
+      total -= v;
+      byType[it.type] = round2((byType[it.type] || 0) - v);
+    }
+    return { total: round2(total), byType };
+  }
+  const byType = { raw: 0, graded: 0, sealed: 0 };
+  let total = 0;
+  for (const [g, v] of Object.entries(snapshot.groups)) {
+    if (excluded.has(g)) continue;
+    total = round2(total + v.total);
+    for (const t of TYPES) byType[t] = round2(byType[t] + (v[t] || 0));
+  }
+  return { total, byType };
 }
 
 async function pool(list, size, fn) {
@@ -413,7 +477,7 @@ export async function refreshPrices(items, prev = {}, { concurrency = 4, log = (
 /** Adds (or replaces) the snapshot for `date`, keeping the list sorted. */
 export function appendSnapshot(history, summary, date = todayISO()) {
   const snapshots = (history?.snapshots || []).filter((s) => s.date !== date);
-  snapshots.push({ date, total: summary.total, byType: summary.byType, items: summary.items });
+  snapshots.push({ date, total: summary.total, byType: summary.byType, groups: summary.groups, items: summary.items });
   snapshots.sort((a, b) => a.date.localeCompare(b.date));
   return { version: 1, snapshots };
 }

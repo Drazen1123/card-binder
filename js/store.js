@@ -9,7 +9,7 @@
 // edit the same file, so neither can clobber the other.
 
 import { GitHubRepo, blobToBase64 } from './github.js';
-import { summarize, todayISO } from './pricing.js';
+import { summarize, mainOf, todayISO, UNSORTED } from './pricing.js';
 
 const SETTINGS_KEY = 'binder.settings';
 const CACHE_KEY = 'binder.cache';
@@ -17,7 +17,7 @@ const PHOTO_CACHE = 'binder-photos-v1';
 export const DATA_DIR = 'data';
 
 const empty = () => ({
-  collection: { version: 1, items: [] },
+  collection: { version: 2, items: [], collections: [] },
   prices: { cards: {} },
   history: { version: 1, snapshots: [] },
 });
@@ -96,7 +96,7 @@ export async function load() {
 function normalize(d) {
   const e = empty();
   return {
-    collection: { ...e.collection, ...(d.collection || {}), items: d.collection?.items || [] },
+    collection: { ...e.collection, ...(d.collection || {}), items: d.collection?.items || [], collections: d.collection?.collections || [] },
     prices: { ...e.prices, ...(d.prices || {}), cards: d.prices?.cards || {} },
     history: { ...e.history, ...(d.history || {}), snapshots: d.history?.snapshots || [] },
   };
@@ -106,17 +106,40 @@ function normalize(d) {
 
 export const items = () => state.collection.items;
 export const findItem = (id) => items().find((i) => i.id === id);
-export const summary = () => summarize(items(), state.prices);
+export const collections = () => state.collection.collections;
+export const findCollection = (id) => collections().find((c) => c.id === id);
+/** Items of one sub-collection; UNSORTED for the ones in none. */
+export const itemsIn = (colId) =>
+  items().filter((i) => (colId === UNSORTED ? !i.collectionId || !findCollection(i.collectionId) : i.collectionId === colId));
+export const summary = () => summarize(items(), state.prices, collections());
 
 /**
  * Daily history plus a live point for today computed from current data, so a brand-new
  * collection has a chart before the first nightly snapshot, and edits show up right away.
+ * With a group id: that sub-collection's own value over time. Without: the main portfolio,
+ * re-totalled under today's "leave out of main portfolio" settings.
  */
-export function series() {
+export function series(groupId) {
   const live = summary();
   const snaps = state.history.snapshots.filter((s) => s.date !== todayISO());
   if (items().length) snaps.push({ date: todayISO(), ...live, live: true });
-  return snaps;
+  if (!groupId) return snaps.map((s) => ({ ...s, ...mainOf(s, collections(), items()) }));
+  const members = itemsIn(groupId);
+  return snaps
+    .map((s) => {
+      const g = s.groups?.[groupId];
+      if (g) return { date: s.date, live: s.live, total: g.total, byType: g };
+      // Older snapshot without groups: rebuild from per-item unit values.
+      let total = 0;
+      let seen = false;
+      for (const it of members) {
+        if (s.items?.[it.id] == null) continue;
+        seen = true;
+        total += s.items[it.id] * (Number(it.qty) || 1);
+      }
+      return seen ? { date: s.date, live: s.live, total: Math.round(total * 100) / 100 } : null;
+    })
+    .filter(Boolean);
 }
 
 // ---------------------------------------------------------------- writing
@@ -127,32 +150,101 @@ function requireRepo() {
   return gh;
 }
 
-async function commitCollection(message, mutateItems, extraFiles = []) {
+/**
+ * Every change is a function of the *latest* collection.json, re-applied if the price job
+ * (or another phone) committed in between, so nothing is lost to a race.
+ * mutateItems(items) -> items, mutateCols(collections) -> collections.
+ */
+async function commitCollection(message, mutateItems, extraFiles = [], mutateCols = (c) => c) {
   const gh = requireRepo();
   const { value } = await gh.commitJSON({
     path: `${DATA_DIR}/collection.json`,
     fallback: empty().collection,
     extraFiles,
     message,
-    mutate: (col) => ({ ...col, version: 1, items: mutateItems(col.items || []) }),
+    mutate: (col) => ({ ...col, version: 2, items: mutateItems(col.items || []), collections: mutateCols(col.collections || []) }),
   });
   state.collection = value;
   localStorage.setItem(CACHE_KEY, JSON.stringify({ collection: value, prices: state.prices, history: state.history }));
   emit();
 }
 
+async function photoFiles(item, photos) {
+  if (!photos?.full) return [];
+  item.photo = `photos/${item.id}.jpg`;
+  item.thumb = `photos/${item.id}.thumb.jpg`;
+  rememberPhoto(item.photo, photos.full);
+  rememberPhoto(item.thumb, photos.thumb);
+  return [
+    { path: `${DATA_DIR}/${item.photo}`, base64: await blobToBase64(photos.full) },
+    { path: `${DATA_DIR}/${item.thumb}`, base64: await blobToBase64(photos.thumb) },
+  ];
+}
+
 export async function addItem(item, photos) {
+  return addItems([{ item, photos }]);
+}
+
+/** Several items (and their photos) in one commit: the scanner saves in batches. */
+export async function addItems(entries) {
+  if (!entries.length) return;
   const files = [];
-  if (photos?.full) {
-    item.photo = `photos/${item.id}.jpg`;
-    item.thumb = `photos/${item.id}.thumb.jpg`;
-    files.push({ path: `${DATA_DIR}/${item.photo}`, base64: await blobToBase64(photos.full) });
-    files.push({ path: `${DATA_DIR}/${item.thumb}`, base64: await blobToBase64(photos.thumb) });
-    rememberPhoto(item.photo, photos.full);
-    rememberPhoto(item.thumb, photos.thumb);
+  const now = new Date().toISOString();
+  for (const { item, photos } of entries) {
+    item.addedAt ||= now;
+    files.push(...(await photoFiles(item, photos)));
   }
-  item.addedAt = new Date().toISOString();
-  await commitCollection(`Add ${item.type}: ${item.name}`, (list) => [...list, item], files);
+  const added = entries.map((e) => e.item);
+  const ids = new Set(added.map((i) => i.id));
+  const msg = added.length === 1 ? `Add ${added[0].type}: ${added[0].name}` : `Add ${added.length} cards: ${added.map((i) => i.name).slice(0, 5).join(', ')}${added.length > 5 ? '…' : ''}`;
+  await commitCollection(msg, (list) => [...list.filter((i) => !ids.has(i.id)), ...added], files);
+}
+
+export async function moveItems(ids, collectionId) {
+  const set = new Set(ids);
+  const target = collectionId && collectionId !== UNSORTED ? collectionId : undefined;
+  await commitCollection(`Move ${ids.length} item${ids.length === 1 ? '' : 's'}`, (list) =>
+    list.map((i) => {
+      if (!set.has(i.id)) return i;
+      const { collectionId: _, ...rest } = i;
+      return target ? { ...rest, collectionId: target } : rest;
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- sub-collections
+
+export async function createCollection(c) {
+  const col = { ...c, createdAt: new Date().toISOString() };
+  await commitCollection(`New collection: ${c.name}`, (l) => l, [], (cols) => [...cols, col]);
+  return col;
+}
+
+export async function updateCollection(id, patch) {
+  await commitCollection(`Update collection: ${findCollection(id)?.name || id}`, (l) => l, [], (cols) =>
+    cols.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+  );
+}
+
+/** Deletes a sub-collection. Its items either move to Unsorted or are deleted with their photos. */
+export async function deleteCollection(id, { deleteItems = false } = {}) {
+  const members = items().filter((i) => i.collectionId === id);
+  const files = deleteItems
+    ? members.flatMap((it) => [it.photo, it.thumb]).filter(Boolean).map((p) => ({ path: `${DATA_DIR}/${p}`, delete: true }))
+    : [];
+  await commitCollection(
+    `Delete collection: ${findCollection(id)?.name || id}`,
+    (list) =>
+      deleteItems
+        ? list.filter((i) => i.collectionId !== id)
+        : list.map((i) => {
+            if (i.collectionId !== id) return i;
+            const { collectionId: _, ...rest } = i;
+            return rest;
+          }),
+    files,
+    (cols) => cols.filter((c) => c.id !== id),
+  );
 }
 
 export async function updateItem(id, patch) {

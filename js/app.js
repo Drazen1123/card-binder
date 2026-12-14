@@ -1,15 +1,17 @@
-// Entry point: a tiny hash router and the read-side screens (home, collection, item, settings).
-// The add flows live in add.js.
+// Entry point: a tiny hash router and the read-side screens (home, cards, collections, item,
+// settings). The add flows live in add.js, the camera scanner in scan.js.
 //
 // No framework and no build step: the app is a handful of ES modules served as-is by
 // GitHub Pages. Nothing to install, nothing to compile, and "view source" is the source.
 
 import * as store from './store.js';
 import { lineChart, segmentedBar } from './charts.js';
-import { CONDITIONS, CONDITION_LABELS, TYPE_LABELS, TYPES, itemValue, unitValue, getCard } from './pricing.js';
-import { $, $$, esc, money, timeAgo, toast, busy } from './util.js';
+import { CONDITIONS, CONDITION_LABELS, TYPE_LABELS, TYPES, itemValue, unitValue, getCard, getSets, UNSORTED, FINISH_LABELS, FINISH_SHORT, finishOf } from './pricing.js';
+import { $, $$, esc, money, timeAgo, toast, busy, uid } from './util.js';
 import { GitHubRepo } from './github.js';
 import { renderAdd } from './add.js';
+import { renderScan } from './scan.js';
+import { getChecklist, progress } from './sets.js';
 
 const view = $('#view');
 const TYPE_COLOR = { raw: 'var(--series-1)', graded: 'var(--series-2)', sealed: 'var(--series-3)' };
@@ -19,25 +21,108 @@ const TYPE_COLOR = { raw: 'var(--series-1)', graded: 'var(--series-2)', sealed: 
 const routes = {
   '': renderHome,
   collection: renderCollection,
+  col: renderCol,
+  'new-collection': renderNewCollection,
   item: renderItem,
   add: renderAdd,
+  scan: renderScan,
   settings: renderSettings,
 };
+// Which tab is highlighted for screens that aren't tabs themselves.
+const TAB_OF = { col: 'collection', 'new-collection': 'collection', item: 'collection', scan: 'add' };
+
+const routeName = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0];
+let cleanup = null;
 
 function route() {
-  const [name, ...params] = location.hash.replace(/^#\/?/, '').split('/');
+  const [name, ...params] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+  // A screen can return a cleanup function (the scanner stops the camera with it).
+  const prev = cleanup;
+  cleanup = null;
+  if (typeof prev === 'function') prev();
   const fn = routes[name] || renderHome;
-  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === (routes[name] ? name : '')));
+  const tab = routes[name] ? (TAB_OF[name] ?? name) : '';
+  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   view.scrollTo?.(0, 0);
   window.scrollTo(0, 0);
-  fn(view, ...params.map(decodeURIComponent));
+  const r = fn(view, ...params.map(decodeURIComponent));
+  if (typeof r === 'function') cleanup = r;
 }
 window.addEventListener('hashchange', route);
 store.onChange(() => {
   // Re-render read-only screens when data arrives; never yank the user out of a form.
-  const name = location.hash.replace(/^#\/?/, '').split('/')[0];
-  if (['', 'collection', 'item'].includes(name)) route();
+  if (['', 'collection', 'item', 'col'].includes(routeName())) route();
 });
+
+// ---------------------------------------------------------------- shared bits
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function subtitle(it) {
+  if (it.type === 'raw') return `${it.setName || ''} · ${it.number ? '#' + it.number + ' · ' : ''}${it.condition}`;
+  if (it.type === 'graded') return `${it.grader || 'PSA'} ${it.grade} · cert ${it.cert}`;
+  return `${it.productType || 'Sealed'}${it.setName ? ' · ' + it.setName : ''}`;
+}
+
+function thumbAttrs(it) {
+  if (it.thumb) return `data-photo="${esc(it.thumb)}"`;
+  if (it.image) return `src="${esc(it.image)}"${it.type === 'sealed' ? ' class="logo"' : ''}`;
+  return '';
+}
+
+function rowHTML(it) {
+  const qty = Number(it.qty) > 1 ? `<span class="qty">×${it.qty}</span>` : '';
+  return `<li><a href="#/item/${encodeURIComponent(it.id)}">
+    <img class="row-thumb" alt="" ${thumbAttrs(it)}>
+    <div class="row-main"><div class="row-title">${esc(it.name)} ${qty}</div><div class="row-sub">${esc(subtitle(it))}</div></div>
+    <div class="row-value">${money(itemValue(it, store.state.prices))}</div></a></li>`;
+}
+
+function tileHTML(it) {
+  const prices = store.state.prices;
+  const variant = it.type === 'raw' && it.finish && it.finish !== 'normal' && it.finish !== 'holo' ? ` · ${FINISH_SHORT[it.finish]}` : '';
+  return `<a class="tile" href="#/item/${encodeURIComponent(it.id)}">
+    <div class="tile-img"><img alt="" loading="lazy" ${thumbAttrs(it)}>${Number(it.qty) > 1 ? `<span class="badge">×${it.qty}</span>` : ''}${
+      it.type !== 'raw' ? `<span class="badge left">${it.type === 'graded' ? esc((it.grader || 'PSA') + ' ' + it.grade) : 'Sealed'}</span>` : ''
+    }</div>
+    <div class="tile-name">${esc(it.name)}</div>
+    <div class="tile-sub">${esc(it.type === 'raw' ? it.condition + variant + ' · ' + (it.setName || '') : subtitle(it))}</div>
+    <div class="tile-value">${money(itemValue(it, prices))}</div>
+  </a>`;
+}
+
+/** Fill <img data-photo> once the (possibly private) photo has been fetched. */
+function hydratePhotos(root) {
+  $$('img[data-photo]', root).forEach(async (img) => {
+    const url = await store.photoURL(img.dataset.photo);
+    if (url) img.src = url;
+  });
+}
+
+const colValue = (id) => store.summary().groups?.[id]?.total || 0;
+
+function colRowHTML(c) {
+  const n = store.itemsIn(c.id).length;
+  const icon = c.kind === 'master' && c.setLogo ? `<img class="row-thumb logo" alt="" src="${esc(c.setLogo)}">` : `<span class="row-thumb col-icon" aria-hidden="true">${c.kind === 'master' ? '◎' : '▦'}</span>`;
+  return `<li><a href="#/col/${encodeURIComponent(c.id)}">${icon}
+    <div class="row-main"><div class="row-title">${esc(c.name)}</div>
+      <div class="row-sub">${c.kind === 'master' ? `Master set · <span data-progress="${esc(c.id)}">${plural(n, 'card')}</span>` : plural(n, 'item')}${
+        c.excludeFromMain ? ' · <span class="tag">left out of total</span>' : ''
+      }</div></div>
+    <div class="row-value">${money(colValue(c.id))}</div></a></li>`;
+}
+
+/** Master-set rows show "142/318 · 45%" once the (cached) checklist is at hand. */
+function hydrateProgress(root) {
+  $$('[data-progress]', root).forEach(async (span) => {
+    const c = store.findCollection(span.dataset.progress);
+    if (!c?.setId) return;
+    try {
+      const p = progress(await getChecklist(c.setId), c, store.items());
+      span.textContent = `${p.have}/${p.need} · ${Math.round(p.pct * 100)}%`;
+    } catch {}
+  });
+}
 
 // ---------------------------------------------------------------- home
 
@@ -49,6 +134,10 @@ function renderHome(el) {
     return;
   }
   const items = store.items();
+  const cols = store.collections();
+  const excludedIds = new Set(cols.filter((c) => c.excludeFromMain).map((c) => c.id));
+  const included = items.filter((i) => !excludedIds.has(i.collectionId));
+  const leftOut = items.length - included.length;
   const sum = store.summary();
   const all = store.series();
   const cutoff = range === 'all' ? '' : new Date(Date.now() - Number(range) * 864e5).toISOString().slice(0, 10);
@@ -72,25 +161,38 @@ function renderHome(el) {
       ? `<div class="banner warn">Offline — showing your last saved copy.</div>`
       : '';
 
+  const colPanel = `
+    <section class="panel">
+      <div class="panel-head"><h2>Collections</h2><a class="chip" href="#/new-collection">+ New</a></div>
+      ${
+        cols.length
+          ? `<ul class="rows">${cols.map(colRowHTML).join('')}</ul>`
+          : `<p class="muted small">Group cards into binders, decks or master sets. Each has its own value and chart, and can be left out of the total above.</p>`
+      }
+    </section>`;
+
   if (!items.length) {
     el.innerHTML = `${banner}
       <section class="empty">
         <h1>Your binder is empty</h1>
-        <p>Photograph a card and the app reads its name and number, finds it, and tracks its price every day.</p>
-        <a class="btn primary" href="#/add">Add your first card</a>
-      </section>`;
+        <p>Hold cards under the camera one after another: each is recognised, added and priced every day.</p>
+        <a class="btn primary" href="#/scan">Scan cards</a>
+        <a class="btn" href="#/add">Other ways to add</a>
+      </section>
+      ${colPanel}`;
+    hydrateProgress(el);
     return;
   }
 
-  const top = [...items].sort((a, b) => itemValue(b, store.state.prices) - itemValue(a, store.state.prices)).slice(0, 5);
+  const top = [...included].sort((a, b) => itemValue(b, store.state.prices) - itemValue(a, store.state.prices)).slice(0, 5);
   const updated = store.state.prices.updatedAt;
 
   el.innerHTML = `${banner}
     <section class="hero">
-      <div class="label">Collection value</div>
+      <div class="label">Portfolio value</div>
       <div class="hero-value">${money(sum.total)}</div>
       ${delta}
-      <div class="sub">${items.length} item${items.length === 1 ? '' : 's'} · prices ${updated ? 'updated ' + timeAgo(updated) : 'from when each card was added'}</div>
+      <div class="sub">${plural(included.length, 'item')}${leftOut ? ` · ${leftOut} left out` : ''} · prices ${updated ? 'updated ' + timeAgo(updated) : 'from when each card was added'}</div>
     </section>
 
     <section class="panel">
@@ -104,6 +206,8 @@ function renderHome(el) {
       </div>
       <div id="totalChart"></div>
     </section>
+
+    ${colPanel}
 
     <section class="panel">
       <h2>Value by type</h2>
@@ -137,7 +241,7 @@ function renderHome(el) {
     }),
   );
   lineChart($('#totalChart', el), {
-    label: 'Total collection value over time',
+    label: 'Portfolio value over time',
     series: [{ name: 'Total', color: 'var(--series-1)', points: pts.map((s) => ({ date: s.date, value: s.total })) }],
   });
   segmentedBar(
@@ -157,41 +261,26 @@ function renderHome(el) {
     });
   }
   hydratePhotos(el);
+  hydrateProgress(el);
 }
 
-function subtitle(it) {
-  if (it.type === 'raw') return `${it.setName || ''} · ${it.number ? '#' + it.number + ' · ' : ''}${it.condition}`;
-  if (it.type === 'graded') return `${it.grader || 'PSA'} ${it.grade} · cert ${it.cert}`;
-  return `${it.productType || 'Sealed'}${it.setName ? ' · ' + it.setName : ''}`;
-}
-
-function thumbAttrs(it) {
-  if (it.thumb) return `data-photo="${esc(it.thumb)}"`;
-  if (it.image) return `src="${esc(it.image)}"${it.type === 'sealed' ? ' class="logo"' : ''}`;
-  return '';
-}
-
-function rowHTML(it) {
-  const qty = Number(it.qty) > 1 ? `<span class="qty">×${it.qty}</span>` : '';
-  return `<li><a href="#/item/${encodeURIComponent(it.id)}">
-    <img class="row-thumb" alt="" ${thumbAttrs(it)}>
-    <div class="row-main"><div class="row-title">${esc(it.name)} ${qty}</div><div class="row-sub">${esc(subtitle(it))}</div></div>
-    <div class="row-value">${money(itemValue(it, store.state.prices))}</div></a></li>`;
-}
-
-/** Fill <img data-photo> once the (possibly private) photo has been fetched. */
-function hydratePhotos(root) {
-  $$('img[data-photo]', root).forEach(async (img) => {
-    const url = await store.photoURL(img.dataset.photo);
-    if (url) img.src = url;
-  });
-}
-
-// ---------------------------------------------------------------- collection
+// ---------------------------------------------------------------- cards (everything)
 
 let filter = 'all';
 let sort = 'value';
 let query = '';
+let inCol = 'all';
+
+function sortItems(list) {
+  const prices = store.state.prices;
+  return list.sort((a, b) =>
+    sort === 'value'
+      ? itemValue(b, prices) - itemValue(a, prices)
+      : sort === 'name'
+        ? a.name.localeCompare(b.name)
+        : String(b.addedAt).localeCompare(String(a.addedAt)),
+  );
+}
 
 function renderCollection(el) {
   if (!store.state.loaded) {
@@ -199,22 +288,29 @@ function renderCollection(el) {
     return;
   }
   const prices = store.state.prices;
-  let list = store.items().filter((i) => filter === 'all' || i.type === filter);
+  const cols = store.collections();
+  if (inCol !== 'all' && inCol !== UNSORTED && !store.findCollection(inCol)) inCol = 'all';
+  let list = (inCol === 'all' ? store.items() : store.itemsIn(inCol)).filter((i) => filter === 'all' || i.type === filter);
   if (query) {
     const q = query.toLowerCase();
     list = list.filter((i) => `${i.name} ${i.setName || ''} ${i.cert || ''}`.toLowerCase().includes(q));
   }
-  list.sort((a, b) =>
-    sort === 'value'
-      ? itemValue(b, prices) - itemValue(a, prices)
-      : sort === 'name'
-        ? a.name.localeCompare(b.name)
-        : String(b.addedAt).localeCompare(String(a.addedAt)),
-  );
+  sortItems(list);
   const total = list.reduce((s, i) => s + itemValue(i, prices), 0);
 
   el.innerHTML = `
-    <header class="page-head"><h1>Collection</h1><span class="muted">${list.length} · ${money(total)}</span></header>
+    <header class="page-head"><h1>Cards</h1><span class="muted">${list.length} · ${money(total)}</span></header>
+    <div class="col-strip" role="list" aria-label="Collections">
+      ${cols
+        .map(
+          (c) => `<a role="listitem" class="col-card" href="#/col/${encodeURIComponent(c.id)}">
+            <b>${esc(c.name)}</b><span>${money(colValue(c.id))}</span>
+            <span class="tags">${c.kind === 'master' ? '<span class="tag">Master set</span>' : ''}${c.excludeFromMain ? '<span class="tag">Left out</span>' : ''}</span>
+          </a>`,
+        )
+        .join('')}
+      <a role="listitem" class="col-card new" href="#/new-collection"><b>+ New collection</b><span class="muted small">binder, deck, master set…</span></a>
+    </div>
     <div class="toolbar">
       <div class="chips" role="group" aria-label="Filter by type">
         ${['all', ...TYPES]
@@ -222,7 +318,16 @@ function renderCollection(el) {
           .join('')}
       </div>
       <div class="toolbar-row">
-        <input type="search" id="q" placeholder="Search" value="${esc(query)}" aria-label="Search collection">
+        <input type="search" id="q" placeholder="Search" value="${esc(query)}" aria-label="Search cards">
+        ${
+          cols.length
+            ? `<select id="inCol" aria-label="Collection">
+                <option value="all">Everywhere</option>
+                <option value="${UNSORTED}" ${inCol === UNSORTED ? 'selected' : ''}>Not in a collection</option>
+                ${cols.map((c) => `<option value="${esc(c.id)}" ${inCol === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+              </select>`
+            : ''
+        }
         <select id="sort" aria-label="Sort">
           <option value="value" ${sort === 'value' ? 'selected' : ''}>Value</option>
           <option value="recent" ${sort === 'recent' ? 'selected' : ''}>Recent</option>
@@ -232,19 +337,8 @@ function renderCollection(el) {
     </div>
     ${
       list.length
-        ? `<div class="grid">${list
-            .map(
-              (it) => `<a class="tile" href="#/item/${encodeURIComponent(it.id)}">
-                <div class="tile-img"><img alt="" loading="lazy" ${thumbAttrs(it)}>${Number(it.qty) > 1 ? `<span class="badge">×${it.qty}</span>` : ''}${
-                  it.type !== 'raw' ? `<span class="badge left">${it.type === 'graded' ? esc((it.grader || 'PSA') + ' ' + it.grade) : 'Sealed'}</span>` : ''
-                }</div>
-                <div class="tile-name">${esc(it.name)}</div>
-                <div class="tile-sub">${esc(it.type === 'raw' ? it.condition + ' · ' + (it.setName || '') : subtitle(it))}</div>
-                <div class="tile-value">${money(itemValue(it, prices))}</div>
-              </a>`,
-            )
-            .join('')}</div>`
-        : `<p class="muted center">Nothing here yet. <a href="#/add">Add something</a>.</p>`
+        ? `<div class="grid">${list.map(tileHTML).join('')}</div>`
+        : `<p class="muted center">Nothing here yet. <a href="#/scan">Scan some cards</a>.</p>`
     }`;
 
   $$('[data-filter]', el).forEach((b) =>
@@ -255,6 +349,10 @@ function renderCollection(el) {
   );
   $('#sort', el).addEventListener('change', (e) => {
     sort = e.target.value;
+    renderCollection(el);
+  });
+  $('#inCol', el)?.addEventListener('change', (e) => {
+    inCol = e.target.value;
     renderCollection(el);
   });
   $('#q', el).addEventListener('input', (e) => {
@@ -268,6 +366,296 @@ function renderCollection(el) {
     }, 250);
   });
   hydratePhotos(el);
+}
+
+// ---------------------------------------------------------------- new collection
+
+function setPicker(form, el, onPick) {
+  form.set.addEventListener('input', async () => {
+    const q = form.set.value.trim().toLowerCase();
+    const box = $('#setList', el);
+    if (q.length < 2) return (box.innerHTML = '');
+    const sets = await getSets().catch(() => []);
+    const hits = sets.filter((s) => s.name.toLowerCase().includes(q) || s.id.toLowerCase() === q).slice(-12).reverse();
+    box.innerHTML = hits
+      .map((s, i) => `<button type="button" class="set-opt" data-i="${i}">${s.logo ? `<img src="${esc(s.logo)}.webp" alt="">` : ''}<span>${esc(s.name)} <span class="muted small">${s.cardCount?.total || ''} cards</span></span></button>`)
+      .join('');
+    $$('.set-opt', box).forEach((b) =>
+      b.addEventListener('click', () => {
+        const s = hits[b.dataset.i];
+        form.set.value = s.name;
+        box.innerHTML = '';
+        onPick(s);
+      }),
+    );
+  });
+}
+
+function renderNewCollection(el) {
+  let set = null;
+  el.innerHTML = `
+    <header class="page-head"><a class="back" href="#/collection">‹ Cards</a><h1>New collection</h1></header>
+    ${store.canSave() ? '' : `<a class="banner" href="#/settings">Connect your GitHub repo first so collections can be saved →</a>`}
+    <form id="ncForm" class="form panel">
+      <div class="seg-control" role="radiogroup" aria-label="Kind of collection">
+        <label class="seg-opt"><input type="radio" name="kind" value="custom" checked><span>Custom</span></label>
+        <label class="seg-opt"><input type="radio" name="kind" value="master"><span>Master set</span></label>
+      </div>
+      <p class="hint" id="kindHint">Any group you like: a binder, a deck, cards for trade, one Pokémon…</p>
+      <div id="masterFields" hidden>
+        <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. Paldean Fates"></label>
+        <div id="setList" class="set-list"></div>
+        <label class="check"><input type="checkbox" name="includeReverse" checked> Count reverse holos</label>
+        <label class="check"><input type="checkbox" name="includeFirstEdition"> Count 1st Edition (vintage sets)</label>
+      </div>
+      <label>Name<input name="name" required autocapitalize="words" placeholder="Trade binder"></label>
+      <label class="check"><input type="checkbox" name="excludeFromMain"> Leave out of main portfolio</label>
+      <p class="hint">Cards in it still show their value here and in the collection; they just don’t add to the total on the Value tab.</p>
+      <button class="btn primary" type="submit">Create collection</button>
+    </form>`;
+  const f = $('#ncForm', el);
+  let nameTouched = false;
+  f.name.addEventListener('input', () => (nameTouched = true));
+  const syncKind = () => {
+    const master = f.kind.value === 'master';
+    $('#masterFields', el).hidden = !master;
+    $('#kindHint', el).textContent = master
+      ? 'Every card of one set in every version (normal, holo, reverse holo). Scanning only looks for cards from this set, and it shows what you’re missing.'
+      : 'Any group you like: a binder, a deck, cards for trade, one Pokémon…';
+    f.name.placeholder = master ? 'Paldean Fates master set' : 'Trade binder';
+  };
+  $$('input[name=kind]', el).forEach((r) => r.addEventListener('change', syncKind));
+  setPicker(f, el, (s) => {
+    set = s;
+    if (!nameTouched) f.name.value = `${s.name} master set`;
+  });
+
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const master = f.kind.value === 'master';
+    if (master && !set) return toast('Pick the set from the list.', 'error');
+    const c = {
+      id: uid(),
+      name: f.name.value.trim(),
+      kind: master ? 'master' : 'custom',
+      excludeFromMain: f.excludeFromMain.checked,
+      ...(master
+        ? { setId: set.id, setName: set.name, setLogo: set.logo ? `${set.logo}.webp` : null, includeReverse: f.includeReverse.checked, includeFirstEdition: f.includeFirstEdition.checked }
+        : {}),
+    };
+    await busy(e.submitter, () => store.createCollection(c));
+    toast(`Created ${c.name}`);
+    location.hash = `#/col/${encodeURIComponent(c.id)}`;
+  });
+}
+
+// ---------------------------------------------------------------- one collection
+
+let chkFilter = 'missing';
+
+function renderCol(el, id) {
+  if (!store.state.loaded) {
+    el.innerHTML = `<div class="loading">Loading…</div>`;
+    return;
+  }
+  const c = store.findCollection(id);
+  if (!c) {
+    el.innerHTML = `<p class="center">That collection doesn’t exist any more. <a href="#/collection">Back</a></p>`;
+    return;
+  }
+  const members = sortItems(store.itemsIn(id));
+  const value = members.reduce((s, i) => s + itemValue(i, store.state.prices), 0);
+  const pts = store.series(id);
+  const master = c.kind === 'master';
+
+  el.innerHTML = `
+    <header class="page-head"><a class="back" href="#/collection">‹ Cards</a></header>
+    <section class="hero col-hero">
+      ${master && c.setLogo ? `<img class="set-logo" src="${esc(c.setLogo)}" alt="">` : ''}
+      <div class="label">${esc(c.name)}</div>
+      <div class="hero-value">${money(value)}</div>
+      <div class="sub">${plural(members.length, master ? 'card' : 'item')}${master ? ` · master set of ${esc(c.setName)}` : ''}${
+        c.excludeFromMain ? ' · <span class="tag">left out of portfolio total</span>' : ''
+      }</div>
+      <div class="actions">
+        <a class="btn primary" href="#/scan/${encodeURIComponent(c.id)}">Scan cards</a>
+        <a class="btn" href="#/add${master ? '/raw' : ''}?col=${encodeURIComponent(c.id)}">${master ? 'Search instead' : 'Add another way'}</a>
+      </div>
+    </section>
+
+    ${master ? `<section class="panel" id="masterPanel"><p class="muted">Loading the checklist…</p></section>` : ''}
+
+    ${
+      pts.length
+        ? `<section class="panel"><h2>Value over time</h2><div id="colChart"></div></section>`
+        : ''
+    }
+
+    ${
+      master
+        ? ''
+        : `<section class="panel"><h2>In this collection</h2>${
+            members.length ? `<div class="grid">${members.map(tileHTML).join('')}</div>` : `<p class="muted">Empty so far. Scan cards straight into it, or move items here from their page.</p>`
+          }</section>`
+    }
+
+    <details class="panel settings-panel">
+      <summary><h2>Collection settings</h2></summary>
+      <form id="colForm" class="form">
+        <label>Name<input name="name" required value="${esc(c.name)}"></label>
+        <label class="check"><input type="checkbox" name="excludeFromMain" ${c.excludeFromMain ? 'checked' : ''}> Leave out of main portfolio</label>
+        ${
+          master
+            ? `<label class="check"><input type="checkbox" name="includeReverse" ${c.includeReverse !== false ? 'checked' : ''}> Count reverse holos</label>
+               <label class="check"><input type="checkbox" name="includeFirstEdition" ${c.includeFirstEdition ? 'checked' : ''}> Count 1st Edition</label>`
+            : ''
+        }
+        <button class="btn primary" type="submit">Save</button>
+      </form>
+      <form id="delForm" class="form danger-zone">
+        <label class="check"><input type="checkbox" name="deleteItems"> Also delete its ${plural(members.length, 'item')} and their photos</label>
+        <button class="btn danger" type="submit">Delete collection</button>
+        <p class="hint">Without the tick, its items move to your main collection.</p>
+      </form>
+    </details>`;
+
+  if (pts.length) {
+    lineChart($('#colChart', el), { label: `${c.name} value over time`, height: 170, series: [{ name: c.name, color: 'var(--series-1)', points: pts.map((s) => ({ date: s.date, value: s.total })) }] });
+  }
+  hydratePhotos(el);
+  if (master) renderMaster($('#masterPanel', el), c);
+
+  $('#colForm', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const patch = { name: f.name.value.trim(), excludeFromMain: f.excludeFromMain.checked };
+    if (master) Object.assign(patch, { includeReverse: f.includeReverse.checked, includeFirstEdition: f.includeFirstEdition.checked });
+    await busy(e.submitter, () => store.updateCollection(c.id, patch));
+    toast('Saved');
+  });
+  $('#delForm', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const del = e.target.deleteItems.checked;
+    const msg = del
+      ? `Delete “${c.name}” and its ${plural(members.length, 'item')}, including photos? This can’t be undone from the app.`
+      : `Delete “${c.name}”? Its ${plural(members.length, 'item')} move to your main collection.`;
+    if (!confirm(msg)) return;
+    await busy(e.submitter, () => store.deleteCollection(c.id, { deleteItems: del }), 'Deleting…');
+    toast('Collection deleted');
+    location.hash = '#/collection';
+  });
+}
+
+async function renderMaster(panel, c) {
+  let checklist;
+  try {
+    checklist = await getChecklist(c.setId, (d, t) => {
+      panel.innerHTML = `<p class="muted">Loading the checklist… ${d} of ${t} cards (only the first time)</p>`;
+    });
+  } catch (e) {
+    panel.innerHTML = `<p class="error-text">Couldn’t load the set: ${esc(e.message)}</p>`;
+    return;
+  }
+  if (!panel.isConnected) return;
+  const p = progress(checklist, c, store.items());
+  const missingCards = p.rows.filter((r) => r.missing.length);
+  const haveCards = p.rows.filter((r) => r.missing.length < r.wanted.length);
+  const shown = chkFilter === 'missing' ? missingCards : chkFilter === 'have' ? haveCards : p.rows;
+
+  panel.innerHTML = `
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${p.need}" aria-valuenow="${p.have}" aria-label="Master set progress">
+      <div class="progress-fill" style="width:${(p.pct * 100).toFixed(1)}%"></div>
+    </div>
+    <div class="progress-text"><b>${p.have} / ${p.need}</b> versions · ${Math.round(p.pct * 100)}%
+      <span class="muted">· about ${money(p.toComplete)} to complete (NM market)</span></div>
+    ${p.outside.length ? `<p class="warn-text small">${plural(p.outside.length, 'card')} in here ${p.outside.length === 1 ? 'isn’t' : 'aren’t'} from ${esc(c.setName)}.</p>` : ''}
+    <div class="panel-head">
+      <div class="chips" role="group" aria-label="Show">
+        ${[['missing', `Missing (${missingCards.length})`], ['have', `Have (${haveCards.length})`], ['all', `All (${p.rows.length})`]]
+          .map(([v, l]) => `<button class="chip ${chkFilter === v ? 'on' : ''}" data-chk="${v}" aria-pressed="${chkFilter === v}">${l}</button>`)
+          .join('')}
+      </div>
+      <button class="chip" id="copyMissing">Copy missing list</button>
+    </div>
+    <p class="chk-legend">${[...new Set(p.rows.flatMap((r) => r.wanted))].map((f) => `<span><i class="pill">${FINISH_SHORT[f]}</i> ${FINISH_LABELS[f]}</span>`).join('')}<span><i class="pill have">✓</i> you have it</span></p>
+    <div class="checklist">${
+      shown
+        .map(
+          (r, i) => `<button class="chk ${r.missing.length === r.wanted.length ? 'missing' : ''} ${r.missing.length ? '' : 'done'}" data-row="${p.rows.indexOf(r)}">
+            <img alt="" loading="lazy" ${r.card.image ? `src="${esc(r.card.image)}"` : ''}>
+            <span class="chk-num">#${esc(r.card.localId)}</span>
+            <span class="chk-pills">${r.wanted.map((f) => `<i class="pill ${r.owned[f] ? 'have' : ''}" title="${FINISH_LABELS[f]}">${FINISH_SHORT[f]}</i>`).join('')}</span>
+          </button>`,
+        )
+        .join('') || `<p class="muted">${chkFilter === 'missing' ? 'Nothing missing — master set complete! 🎉' : 'None yet.'}</p>`
+    }</div>
+    <dialog id="chkDialog" class="sheet"></dialog>`;
+
+  $$('[data-chk]', panel).forEach((b) =>
+    b.addEventListener('click', () => {
+      chkFilter = b.dataset.chk;
+      renderMaster(panel, c);
+    }),
+  );
+  $('#copyMissing', panel).addEventListener('click', async () => {
+    const lines = missingCards.map((r) => `${r.card.localId} ${r.card.name} — ${r.missing.map((f) => FINISH_LABELS[f]).join(', ')}`);
+    try {
+      await navigator.clipboard.writeText(`${c.setName} — missing (${p.need - p.have})\n${lines.join('\n')}`);
+      toast('Missing list copied');
+    } catch {
+      toast('Couldn’t copy on this browser', 'error');
+    }
+  });
+  const dialog = $('#chkDialog', panel);
+  $$('.chk', panel).forEach((b) => b.addEventListener('click', () => openCard(p.rows[b.dataset.row])));
+
+  function openCard(r) {
+    const mine = store.items().filter((i) => i.collectionId === c.id && i.cardId === r.card.id);
+    dialog.innerHTML = `
+      <div class="sheet-head"><b>${esc(r.card.name)}</b> <span class="muted">#${esc(r.card.localId)} · ${esc(r.card.rarity || '')}</span>
+        <button class="chip" data-close aria-label="Close">✕</button></div>
+      <div class="sheet-body">
+        <img class="sheet-img" alt="" src="${esc((r.card.image || '').replace('/low.', '/high.'))}">
+        <ul class="rows">${r.wanted
+          .map(
+            (f) => `<li class="finish-row"><div class="row-main"><div class="row-title">${FINISH_LABELS[f]}</div>
+              <div class="row-sub">${r.owned[f] ? `Have ${r.owned[f]}` : 'Missing'} · ${money(r.card.prices[f]?.usd || 0)} NM</div></div>
+              <button class="btn small" data-add="${f}">+ Add</button></li>`,
+          )
+          .join('')}</ul>
+        ${mine.length ? `<h3>Your copies</h3><ul class="rows">${mine.map(rowHTML).join('')}</ul>` : ''}
+      </div>`;
+    $('[data-close]', dialog).addEventListener('click', () => dialog.close());
+    $$('[data-add]', dialog).forEach((b) =>
+      b.addEventListener('click', async () => {
+        const f = b.dataset.add;
+        const price = r.card.prices[f];
+        const item = {
+          id: uid(),
+          type: 'raw',
+          source: 'tcgdex',
+          cardId: r.card.id,
+          name: r.card.name,
+          setId: c.setId,
+          setName: c.setName,
+          number: r.card.localId,
+          image: r.card.image,
+          variant: price?.key || f,
+          variantLabel: FINISH_LABELS[f],
+          finish: f,
+          marketPrice: price?.usd || 0,
+          condition: 'NM',
+          qty: 1,
+          collectionId: c.id,
+        };
+        await busy(b, () => store.addItem(item), '…');
+        toast(`Added ${item.name} (${FINISH_LABELS[f]})`);
+        dialog.close();
+      }),
+    );
+    hydratePhotos(dialog);
+    dialog.showModal();
+  }
 }
 
 // ---------------------------------------------------------------- item detail
@@ -289,6 +677,7 @@ function renderItem(el, id) {
     .filter((s) => s.items?.[it.id] != null)
     .map((s) => ({ date: s.date, value: s.items[it.id] }));
   const priceEntry = prices.cards?.[`${it.source || 'tcgdex'}:${it.cardId}`];
+  const col = it.collectionId ? store.findCollection(it.collectionId) : null;
 
   const facts = [];
   if (it.type === 'raw') {
@@ -303,10 +692,11 @@ function renderItem(el, id) {
   } else {
     facts.push(['Product', it.productType], ['Set', it.setName], ['Price', 'Manual, per unit']);
   }
+  facts.push(['Collection', col ? col.name + (col.excludeFromMain ? ' (left out of total)' : '') : 'Main']);
   facts.push(['Quantity', it.qty || 1], ['Added', it.addedAt ? new Date(it.addedAt).toLocaleDateString() : '—']);
 
   el.innerHTML = `
-    <header class="page-head"><a class="back" href="#/collection">‹ Collection</a></header>
+    <header class="page-head"><a class="back" href="${col ? `#/col/${encodeURIComponent(col.id)}` : '#/collection'}">‹ ${col ? esc(col.name) : 'Cards'}</a></header>
     <div class="item-photo">
       <img id="mainImg" alt="${esc(it.name)}" ${it.photo ? `data-photo="${esc(it.photo)}"` : it.image ? `src="${esc(it.image.replace('/low.', '/high.'))}"${it.type === 'sealed' ? ' class="logo"' : ''}` : ''}>
       ${it.photo && it.image ? `<button class="chip photo-toggle" id="toggleImg">Show official image</button>` : ''}
@@ -336,6 +726,10 @@ function renderItem(el, id) {
             : `<label>${it.type === 'sealed' ? 'Price per unit (USD)' : 'Price (USD)'}<input name="manualPrice" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(it.manualPrice ?? '')}"></label>`
         }
         ${it.type === 'graded' ? `<label>Grade<input name="grade" value="${esc(it.grade)}" inputmode="decimal"></label>` : ''}
+        <label>Collection<select name="collectionId">
+          <option value="${UNSORTED}">Main (no collection)</option>
+          ${store.collections().map((c) => `<option value="${esc(c.id)}" ${c.id === it.collectionId ? 'selected' : ''}>${esc(c.name)}${c.excludeFromMain ? ' (left out)' : ''}</option>`).join('')}
+        </select></label>
         <label>Quantity<input name="qty" type="number" inputmode="numeric" min="1" step="1" value="${esc(it.qty || 1)}"></label>
         <label>Notes<textarea name="notes" rows="2">${esc(it.notes || '')}</textarea></label>
         <button class="btn primary" type="submit">Save changes</button>
@@ -362,9 +756,12 @@ function renderItem(el, id) {
       .then((card) => {
         const sel = $('#variantSel', el);
         if (!card?.variants.length || !sel) return;
-        sel.innerHTML = card.variants
-          .map((v) => `<option value="${esc(v.key)}" ${v.key === it.variant ? 'selected' : ''}>${esc(v.label)} — ${v.currency === 'EUR' ? '€' : '$'}${v.price.toFixed(2)}</option>`)
-          .join('');
+        const known = card.variants.some((v) => v.key === it.variant);
+        sel.innerHTML =
+          (known ? '' : `<option value="${esc(it.variant)}" selected>${esc(it.variantLabel || it.variant)} — no price listed</option>`) +
+          card.variants
+            .map((v) => `<option value="${esc(v.key)}" ${v.key === it.variant ? 'selected' : ''}>${esc(v.label)} — ${v.currency === 'EUR' ? '€' : '$'}${v.price.toFixed(2)}</option>`)
+            .join('');
       })
       .catch(() => {});
   }
@@ -372,12 +769,18 @@ function renderItem(el, id) {
   $('#editForm', el).addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const patch = { qty: Math.max(1, parseInt(fd.get('qty'), 10) || 1), notes: fd.get('notes') || '' };
+    const colId = fd.get('collectionId');
+    const patch = {
+      qty: Math.max(1, parseInt(fd.get('qty'), 10) || 1),
+      notes: fd.get('notes') || '',
+      collectionId: colId === UNSORTED ? undefined : colId, // undefined drops the key from the JSON
+    };
     if (it.type === 'raw') {
       patch.condition = fd.get('condition');
       patch.variant = fd.get('variant');
       const opt = $('#variantSel', el).selectedOptions[0];
       patch.variantLabel = opt?.textContent.split(' — ')[0] || patch.variant;
+      if (patch.variant !== it.variant) patch.finish = finishOf(patch.variant);
     } else {
       patch.manualPrice = Number(fd.get('manualPrice')) || 0;
       if (it.type === 'graded') patch.grade = fd.get('grade');
@@ -390,7 +793,7 @@ function renderItem(el, id) {
     if (!confirm(`Delete “${it.name}” and its photo from your collection? Its past values stay in the history file.`)) return;
     await busy(e.target, () => store.deleteItem(it.id), 'Deleting…');
     toast('Deleted');
-    location.hash = '#/collection';
+    location.hash = col ? `#/col/${encodeURIComponent(col.id)}` : '#/collection';
   });
 }
 

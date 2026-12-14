@@ -75,9 +75,19 @@ export function lineChart(el, { series, height = 200, label = 'Value over time' 
     }
     const xTickCount = Math.min(dates.length, width < 400 ? 3 : 5);
     const xIdx = xTickCount === 1 ? [0] : Array.from({ length: xTickCount }, (_, i) => Math.round((i * (dates.length - 1)) / (xTickCount - 1)));
-    for (const i of [...new Set(xIdx)]) {
-      const anchor = i === 0 ? 'start' : i === dates.length - 1 ? 'end' : 'middle';
-      html += `<text class="tick" x="${x(dates[i])}" y="${height - 6}" text-anchor="${dates.length === 1 ? 'middle' : anchor}">${fmtDate(parseDate(dates[i]), multiYear)}</text>`;
+    // Labels sit at their date's position (time scale), so dates close together would
+    // collide: place first and last, then the others only where they don't overlap.
+    const placed = [];
+    const order = xTickCount === 1 ? [0] : [0, dates.length - 1, ...xIdx.slice(1, -1)];
+    for (const i of [...new Set(order)]) {
+      const anchor = dates.length === 1 ? 'middle' : i === 0 ? 'start' : i === dates.length - 1 ? 'end' : 'middle';
+      const text = fmtDate(parseDate(dates[i]), multiYear);
+      const w = text.length * 6.4; // ~11px font
+      const px = x(dates[i]);
+      const span = anchor === 'start' ? [px, px + w] : anchor === 'end' ? [px - w, px] : [px - w / 2, px + w / 2];
+      if (placed.some(([a, b]) => span[0] < b + 8 && span[1] > a - 8)) continue;
+      placed.push(span);
+      html += `<text class="tick" x="${px}" y="${height - 6}" text-anchor="${anchor}">${text}</text>`;
     }
 
     for (const s of series) {

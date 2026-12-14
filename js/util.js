@@ -51,3 +51,9 @@ export async function busy(button, fn, label = 'Saving…') {
     }
   }
 }
+
+/** Query parameters after the route: "#/add/raw?col=abc" -> { col: 'abc' }. */
+export function queryParams() {
+  const q = location.hash.split('?')[1] || '';
+  return Object.fromEntries(new URLSearchParams(q));
+}

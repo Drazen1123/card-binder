@@ -90,7 +90,7 @@ async function getNameIndex() {
 
 const titleCase = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 
-export async function readCard(img, onStatus = () => {}) {
+export async function readCard(img, onStatus = () => {}, { quick = false } = {}) {
   onStatus('Loading text recognition…');
   const [worker, index] = await Promise.all([getWorker(), getNameIndex()]);
   const findName = (texts) => {
@@ -118,8 +118,9 @@ export async function readCard(img, onStatus = () => {}) {
     const strict = await recognize(worker, bottomCrop, '11', '0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     num = parseCollectorNumber(strict.text);
   }
-  if (!num) {
-    // The card may not fill the frame: look for the number anywhere.
+  if (!num && !quick) {
+    // The card may not fill the frame: look for the number anywhere. (The scanner skips this:
+    // its crop is exactly the card, and it will simply try again on the next frame.)
     onStatus('Looking for the number on the whole card…');
     const full = await recognize(worker, cropToCanvas(img, { top: 0, height: 1 }, 2000), '11');
     num = parseCollectorNumber(full.text);

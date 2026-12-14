@@ -4,25 +4,64 @@
 // the candidates and tap the right one. Stylised card fonts, holo glare and the many
 // reprints of the same Pokémon make silent auto-matching wrong often enough to poison the
 // value history, and fixing the two text fields is quicker than undoing a wrong save.
+//
+// The photo is used twice: the card is found in it and straightened, OCR reads only that
+// crop (so the name and number regions are where OCR expects them), and the search results
+// are re-ordered by how much their official picture looks like your photo.
 
 import * as store from './store.js';
 import { processPhoto } from './image.js';
 import { readCard, readCert, warmUp } from './ocr.js';
-import { CONDITIONS, CONDITION_LABELS, findCandidates, getCard, getSets, getEurUsd, toUSD, parseCollectorNumber, round2, nameScore } from './pricing.js';
-import { $, $$, esc, money, uid, toast, busy } from './util.js';
+import { analyzeFrame, cardCrops, cropCard, CARD_RATIO } from './vision.js';
+import { fingerprint, rank, withFingerprints } from './fingerprint.js';
+import { CONDITIONS, CONDITION_LABELS, findCandidates, getCard, getSets, getEurUsd, toUSD, parseCollectorNumber, round2, nameScore, finishOf } from './pricing.js';
+import { $, $$, esc, money, uid, toast, busy, queryParams } from './util.js';
+
+/** The sub-collection an add screen was opened from (#/add/raw?col=...), if any. */
+function targetCollection() {
+  const id = queryParams().col;
+  return id && store.findCollection(id) ? store.findCollection(id) : null;
+}
+const inCol = () => {
+  const c = targetCollection();
+  return c ? { collectionId: c.id } : {};
+};
+const colSuffix = () => (targetCollection() ? `?col=${encodeURIComponent(targetCollection().id)}` : '');
+const backTo = () => (targetCollection() ? `#/col/${encodeURIComponent(targetCollection().id)}` : '#/add');
+const afterAdd = (item) => (location.hash = item.collectionId ? `#/col/${encodeURIComponent(item.collectionId)}` : `#/item/${item.id}`);
 
 export function renderAdd(el, type) {
   if (type === 'raw') return addRaw(el);
   if (type === 'graded') return addGraded(el);
   if (type === 'sealed') return addSealed(el);
+  const col = targetCollection();
   el.innerHTML = `
-    <header class="page-head"><h1>Add to collection</h1></header>
+    <header class="page-head">${col ? `<a class="back" href="${backTo()}">‹ ${esc(col.name)}</a>` : ''}<h1>Add to ${col ? esc(col.name) : 'collection'}</h1></header>
     ${store.canSave() ? '' : `<a class="banner" href="#/settings">Connect your GitHub repo first so items can be saved →</a>`}
     <div class="choices">
-      <a class="choice" href="#/add/raw"><b>Raw card</b><span>Photo → we read the name and number and price it daily</span></a>
-      <a class="choice" href="#/add/graded"><b>PSA graded</b><span>Cert number and grade, your own price</span></a>
-      <a class="choice" href="#/add/sealed"><b>Sealed product</b><span>Boxes, ETBs, packs — set, type, quantity</span></a>
+      <a class="choice primary" href="#/scan${col ? '/' + encodeURIComponent(col.id) : ''}"><b>Scan cards</b><span>Hold cards under the camera one after another. Each is recognised and added, no photo button.</span></a>
+      <a class="choice" href="#/add/raw${colSuffix()}"><b>Raw card from a photo</b><span>Take or pick a photo, or search by name and number</span></a>
+      <a class="choice" href="#/add/graded${colSuffix()}"><b>PSA graded</b><span>Cert number and grade, your own price</span></a>
+      <a class="choice" href="#/add/sealed${colSuffix()}"><b>Sealed product</b><span>Boxes, ETBs, packs — set, type, quantity</span></a>
     </div>`;
+}
+
+/**
+ * Finds the card in a still photo: tries a few guide sizes around the centre, since a
+ * photo may show the card large or small. Returns the analyzeFrame result with a box, or null.
+ */
+export function detectCard(img) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  for (const frac of [0.85, 0.65, 0.5]) {
+    let gh = H * frac, gw = gh * CARD_RATIO;
+    if (gw > W * frac) {
+      gw = W * frac;
+      gh = gw / CARD_RATIO;
+    }
+    const a = analyzeFrame(img, { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh });
+    if (a.box && !['far', 'nocard'].includes(a.status)) return a;
+  }
+  return null;
 }
 
 const photoField = (label) => `
@@ -36,9 +75,10 @@ const photoField = (label) => `
 
 function addRaw(el) {
   let photos = null;
+  let cardFps = null; // fingerprints of the card found in the photo
   warmUp();
   el.innerHTML = `
-    <header class="page-head"><a class="back" href="#/add">‹ Add</a><h1>Raw card</h1></header>
+    <header class="page-head"><a class="back" href="${backTo()}">‹ Back</a><h1>Raw card</h1></header>
     ${photoField('Take a photo of the card')}
     <p class="hint">Card flat, filling the frame, no glare on the name or the number at the bottom.</p>
     <div id="status" class="status" hidden></div>
@@ -67,7 +107,10 @@ function addRaw(el) {
       photos = await processPhoto(file);
       Object.assign($('#preview', el), { src: photos.previewUrl, hidden: false });
       $('#photoLabel', el).textContent = 'Retake photo';
-      const r = await readCard(photos.img, status);
+      status('Finding the card in the photo…');
+      const found = detectCard(photos.img);
+      cardFps = found ? cardCrops(photos.img, found.box).map(fingerprint) : null;
+      const r = await readCard(found ? cropCard(photos.img, found.box, 1000) : photos.img, status);
       form.name.value = r.name;
       form.number.value = r.number ? `${r.number}${r.total ? '/' + r.total : ''}` : '';
       status(r.name || r.number ? '' : 'Couldn’t read the card. Type the name or number and tap Find.');
@@ -102,6 +145,25 @@ function addRaw(el) {
       results = await findCandidates({ name });
       if (!results.length) results = await findCandidates({ number: parsed.number, total: parsed.total });
     }
+    if (cardFps && name && parsed.number) {
+      // With a photo to compare against, also look at name-only and number-only matches:
+      // the picture decides, so a misread name or number no longer hides the right card.
+      const more = await Promise.all([findCandidates({ name }, { limit: 200 }), parsed.total ? findCandidates({ number: parsed.number, total: parsed.total }) : []]).catch(() => [[], []]);
+      const seen = new Set(results.map((r) => r.id));
+      for (const r of more.flat()) if (!seen.has(r.id) && seen.add(r.id)) results.push(r);
+    }
+    let lookalike = null;
+    if (cardFps && results.length) {
+      box.innerHTML = `<p class="muted">Comparing ${Math.min(results.length, 200)} cards with your photo…</p>`;
+      const ranked = rank(cardFps, await withFingerprints(results.slice(0, 200)));
+      const score = new Map(ranked.map((r) => [r.id, r.score]));
+      results.sort((a, b) => (score.get(a.id) ?? 99) - (score.get(b.id) ?? 99));
+      results = results.slice(0, 40);
+      const rival = ranked.find((r) => r.name !== ranked[0]?.name);
+      const next = ranked[1];
+      if (ranked[0] && ((ranked[0].score <= 26 && (!rival || rival.score - ranked[0].score >= 5)) || (ranked[0].score <= 36 && (!next || next.score - ranked[0].score >= 10)))) lookalike = ranked[0].id;
+      rankBy = null; // the picture ranks better than the text
+    }
     if (!results.length) {
       box.innerHTML = `<p class="muted">No match. Check the spelling, or try just the name.</p>`;
       return;
@@ -118,6 +180,7 @@ function addRaw(el) {
             <img alt="" loading="lazy" ${c.image ? `src="${esc(c.image)}"` : ''}>
             <span class="cand-name">${esc(c.name)}</span>
             <span class="cand-sub">${esc(c.setName || '')} · #${esc(c.number)}</span>
+            ${c.id === lookalike ? `<span class="cand-tag">Matches your photo</span>` : ''}
           </button>`,
         )
         .join('')}</div>`;
@@ -127,7 +190,7 @@ function addRaw(el) {
       choose(results[b.dataset.i]);
     };
     buttons.forEach((b) => b.addEventListener('click', () => pick(b)));
-    if (results.length === 1) pick(buttons[0]);
+    if (results.length === 1 || lookalike) pick(buttons[0]);
   }
 
   async function choose(cand) {
@@ -199,13 +262,15 @@ function addRaw(el) {
         image: card.image,
         variant: v?.key || 'unknown',
         variantLabel: v?.label || 'Unknown',
+        finish: finishOf(v?.key),
         marketPrice: v?.usd || 0,
         condition: f.condition.value,
         qty: Math.max(1, parseInt(f.qty.value, 10) || 1),
+        ...inCol(),
       };
       await busy(e.submitter, () => store.addItem(item, photos));
       toast(`Added ${item.name}`);
-      location.hash = `#/item/${item.id}`;
+      afterAdd(item);
     });
   }
 }
@@ -219,7 +284,7 @@ function addGraded(el) {
   let linked = null;
   warmUp();
   el.innerHTML = `
-    <header class="page-head"><a class="back" href="#/add">‹ Add</a><h1>PSA graded card</h1></header>
+    <header class="page-head"><a class="back" href="${backTo()}">‹ Back</a><h1>PSA graded card</h1></header>
     ${photoField('Photo of the slab (optional, reads the cert)')}
     <div id="status" class="status" hidden></div>
     <form id="gForm" class="form">
@@ -288,11 +353,12 @@ function addGraded(el) {
       manualPrice: Number(f.manualPrice.value) || 0,
       qty: 1,
       ...(linked ? { source: linked.source, cardId: linked.id, setName: linked.setName, number: linked.number, image: linked.image } : {}),
+      ...inCol(),
     };
     if (store.items().some((i) => i.type === 'graded' && i.cert === item.cert) && !confirm('A slab with this cert number is already in your collection. Add it again?')) return;
     await busy(e.submitter, () => store.addItem(item, photos));
     toast(`Added ${item.name} PSA ${item.grade}`);
-    location.hash = `#/item/${item.id}`;
+    afterAdd(item);
   });
 }
 
@@ -304,7 +370,7 @@ function addSealed(el) {
   let photos = null;
   let set = null;
   el.innerHTML = `
-    <header class="page-head"><a class="back" href="#/add">‹ Add</a><h1>Sealed product</h1></header>
+    <header class="page-head"><a class="back" href="${backTo()}">‹ Back</a><h1>Sealed product</h1></header>
     <form id="sForm" class="form">
       <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. Evolving Skies"></label>
       <div id="setList" class="set-list"></div>
@@ -363,9 +429,10 @@ function addSealed(el) {
       image: set?.logo ? `${set.logo}.webp` : null,
       qty: Math.max(1, parseInt(f.qty.value, 10) || 1),
       manualPrice: Number(f.manualPrice.value) || 0,
+      ...inCol(),
     };
     await busy(e.submitter, () => store.addItem(item, photos));
     toast(`Added ${item.name}`);
-    location.hash = `#/item/${item.id}`;
+    afterAdd(item);
   });
 }
