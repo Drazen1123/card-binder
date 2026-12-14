@@ -62,5 +62,18 @@
    "thumb": "photos/214d0e1f627b.thumb.jpg"
   }
  ],
- "collections": []
+ "collections": [
+  {
+   "id": "213dfbc0091d",
+   "name": "Black Bolt Master set",
+   "kind": "master",
+   "excludeFromMain": false,
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "setLogo": "https://assets.tcgdex.net/en/sv/sv10.5b/logo.webp",
+   "includeReverse": true,
+   "includeFirstEdition": false,
+   "createdAt": "2026-12-14T19:17:34.224Z"
+  }
+ ]
 }
