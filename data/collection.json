@@ -1071,6 +1071,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:35:32.239Z"
+  },
+  {
+   "id": "0b8b8e68e801",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-005",
+   "name": "Simisage",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "005",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/005/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.13,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:35:49.386Z"
   }
  ],
  "collections": [
