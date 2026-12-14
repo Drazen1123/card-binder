@@ -2705,6 +2705,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:47:02.527Z"
+  },
+  {
+   "id": "98f2fe37b5fe",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-052",
+   "name": "Crustle",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "052",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/052/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.12,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:47:16.478Z"
   }
  ],
  "collections": [
