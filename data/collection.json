@@ -3750,6 +3750,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:54:12.935Z"
+  },
+  {
+   "id": "45423caa5410",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-080",
+   "name": "Antique Cover Fossil",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "080",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/080/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.21,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:54:13.286Z"
   }
  ],
  "collections": [
