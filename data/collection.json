@@ -1869,6 +1869,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:40:58.038Z"
+  },
+  {
+   "id": "4648f6f46c56",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-028",
+   "name": "Kyurem ex",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "028",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/028/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.49,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:10.028Z"
   }
  ],
  "collections": [
