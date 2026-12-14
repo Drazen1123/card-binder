@@ -1,6 +1,6 @@
 {
-  "name": "Card Binder",
-  "short_name": "Binder",
+  "name": "Master Setter",
+  "short_name": "Master Setter",
   "description": "Track the value of your Pokémon card collection.",
   "start_url": "./#/",
   "scope": "./",

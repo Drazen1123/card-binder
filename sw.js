@@ -7,7 +7,7 @@
 //    ~5 MB OCR download should happen once, not on every scan.
 //  - GitHub API and price APIs: never cached here (always need fresh answers).
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = `binder-shell-${VERSION}`;
 const RUNTIME = `binder-runtime-${VERSION}`;
 const SHELL_FILES = [
@@ -16,6 +16,7 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'css/app.css',
   'js/app.js',
+  'js/config.js',
   'js/add.js',
   'js/scan.js',
   'js/vision.js',

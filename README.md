@@ -1,8 +1,8 @@
-# Card Binder
+# Master Setter
 
 A Pokémon card collection tracker that installs on an iPhone home screen. Hold your phone over a card and
-it is recognised and added on its own, no photo button. A GitHub Action re-prices everything daily, so you
-can watch the collection's value over time.
+it is recognised and added on its own, no photo button. Everything is re-priced daily, so you can watch the
+collection's value over time. Friends can make their own account in the same app; every collection is private.
 
 - **Scanner:** live camera. When a card is recognised it's added with its photo and price, and the scanner
   waits for the next card. Until then it says what's wrong: *Move closer*, *Glare — tilt the card*,
@@ -18,31 +18,39 @@ can watch the collection's value over time.
 - **PSA graded:** scan or type the cert number, pick the grade, and enter your own price.
 - **Sealed:** search the set, pick the product type (booster box, ETB…), set the quantity, and enter your own price per unit.
 - **Charts:** total value over time (30D/90D/1Y/All), value by type, and a price history for each item. Each chart has a table view.
-- **Cost:** $0. Static hosting on GitHub Pages, GitHub Actions on the free tier, free APIs, no accounts besides GitHub.
+- **Accounts:** sign up with a username, email and password. Each account sees only its own cards, photos and history.
+- **Cost:** $0. Static hosting on GitHub Pages, a free Supabase project (database, sign-in, photos), a free GitHub
+  Action for the daily prices, free card APIs.
 
 ---
 
-## Setup (about 10 minutes)
+## Using it (you and your friends)
 
-1. **Create a repository** on GitHub, for example `card-binder`, and push these files to `main`.
-   > It must be **public** for free GitHub Pages. That makes your collection and photos public too.
-   > For privacy, see [Keeping the collection private](#keeping-the-collection-private).
-2. **Turn on Pages:** *Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/ (root)`*.
-   After a minute the app is live at `https://<you>.github.io/card-binder/`.
-3. **Create a token** for the app to save with:
-   [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new) (fine-grained)
-   - Repository access: **Only select repositories → card-binder**
-   - Permissions: **Contents: Read and write**. Optionally **Actions: Read and write**, which powers the app's "Update prices now" button.
-   - Pick an expiry you're comfortable with. The app tells you when the token stops working.
-4. **On your iPhone**, open the Pages URL in **Safari**, go to **Settings**, paste the token and tap *Test and save*.
-   Owner and repository are prefilled from the URL.
-5. **Add it to the home screen:** Share button → *Add to Home Screen*. It now opens full screen, like an app.
-6. **Run the price job once:** in the repo go to *Actions → Daily price snapshot → Run workflow*, or tap *Update prices now* in the app.
-   After that it runs every day at 07:17 UTC.
+1. Open **https://drazen1123.github.io/card-binder/** in **Safari** on the iPhone.
+2. Tap **Create account**: pick a username, enter an email and a password (8+ characters). Already have one? *Sign in*.
+3. **Add it to the home screen:** Share button → *Add to Home Screen*. It now opens full screen, like an app.
+
+Forgot a password? The free email service can't send reset emails to friends, so the project owner sets a new one:
+Supabase *SQL Editor*, run (with the friend's email and a temporary password), then the friend signs in and changes
+it under *Settings → Change password*:
+
+```sql
+update auth.users set encrypted_password = extensions.crypt('temporary-password', extensions.gen_salt('bf'))
+where email = 'friend@example.com';
+```
+## Running your own copy (about 15 minutes)
+
+1. **Fork or copy this repository**, and turn on Pages: *Settings → Pages → Deploy from a branch → `main` / `/ (root)`*.
+2. **Create a free Supabase project** at supabase.com. In its *SQL Editor*, paste all of `supabase/schema.sql` and run it.
+3. In Supabase, *Authentication → Sign In / Providers*: turn **off** *Confirm email* (the free email service only
+   sends to the project's own team, so nobody else could finish signing up).
+4. Put the project's **URL** and **publishable key** (*Project Settings → API Keys*) in `js/config.js`. Both are public by design.
+5. **Daily prices:** in the GitHub repo, *Settings → Secrets and variables → Actions*, add two repository secrets:
+   `SUPABASE_URL` (the project URL) and `SUPABASE_SECRET_KEY` (the project's **secret** key, which only GitHub keeps).
+   Then *Actions → Daily price snapshot → Run workflow* once. It runs every day at 07:17 UTC after that.
 
 Optional: add a repository secret `POKEMONTCG_API_KEY` (free at pokemontcg.io) to raise that API's rate limit.
 The app only uses that API as a fallback.
-
 ### Scanning
 *Add → Scan cards* (or *Scan cards* inside a collection). Safari asks for the camera once. Hold the phone about
 **20 cm (8 in)** above the card, with the card inside the corners: phone cameras can't focus much closer. A green
@@ -50,8 +58,7 @@ outline shows the scanner has the card; the card is added a moment later. It doe
 the frame and hold up the next one. Pick the condition at the bottom before you start; it applies to each card added.
 
 After each card you get a strip for 5 seconds before it's saved: tap the right **variant** (normal / holo /
-reverse), **Not this card?** for the next-best matches, or **Undo**. Saves are batched, so a run of cards costs
-one commit every few seconds, not one each. If a card won't scan (sleeves, heavy glare, damaged), *Can't scan it?*
+reverse), **Not this card?** for the next-best matches, or **Undo**. Saves are batched every few seconds. If a card won't scan (sleeves, heavy glare, damaged), *Can't scan it?*
 opens the photo and search screen.
 
 **The first scan of a set is slower.** The scanner reads the card with OCR to find the candidates, then compares
@@ -67,54 +74,52 @@ then the reverse holo); otherwise the most common one. It's one tap to change on
 ## How it fits together
 
 ```
- iPhone (PWA on GitHub Pages)                         GitHub repo = the database
- ┌──────────────────────────────┐   Git Data API     ┌───────────────────────────────┐
- │ camera → OCR (Tesseract.js)  │ ── one commit ───▶ │ data/collection.json  (app)   │
- │ search/price ← TCGdex API    │    per change      │ data/photos/*.jpg     (app)   │
- │ charts ← history + live      │ ◀── Contents API ─ │ data/prices.json      (Action)│
- └──────────────────────────────┘                    │ data/history.json     (Action)│
-                                                     └───────────────▲───────────────┘
-                            GitHub Actions cron, daily:              │
+ iPhone (PWA on GitHub Pages)                         Supabase project (free tier)
+ ┌──────────────────────────────┐   sign-in + API    ┌───────────────────────────────────┐
+ │ camera → OCR (Tesseract.js)  │ ── your rows ────▶ │ items, collections       (app)    │
+ │ search/price ← TCGdex API    │    only            │ photos/<user id>/…       (app)    │
+ │ charts ← history + live      │ ◀───────────────── │ prices, meta             (Action) │
+ └──────────────────────────────┘                    │ snapshots (per user)     (Action) │
+                                                     └───────────────▲───────────────────┘
+                            GitHub Actions cron, daily:              │ secret key
                             scripts/snapshot.mjs → TCGdex prices ────┘
 ```
 
-| File | Written by | What's in it |
+| Table / folder | Written by | What's in it |
 |---|---|---|
-| `data/collection.json` | the app | every item (card id, variant, condition, qty, prices, photo, collection) and the collections |
-| `data/photos/<id>.jpg`, `.thumb.jpg` | the app | your photo (1600 px; 900 px straightened crop from the scanner) + thumbnail |
-| `data/prices.json` | the Action | latest USD price per card and variant |
-| `data/history.json` | the Action | one snapshot per day: total, per type, per collection, value per item |
-| `assets/card-names.json` | the Action | the ~4,600 English card names, used to clean up OCR |
+| `items` | the app | one row per item (card id, variant, condition, qty, price when added, photo, collection), per user |
+| `collections` | the app | one row per collection (custom or master set, options), per user |
+| `photos` bucket, `<user id>/photos/<id>.jpg` | the app | your photo + thumbnail; private to you |
+| `snapshots` | the Action | one per user per day: total, per type, per collection, value per item |
+| `prices`, `meta` | the Action | latest USD price per card and variant, shared by everyone; when it last ran |
+| `profiles` | sign-up | usernames |
+| `assets/card-names.json` (repo) | the Action | the ~4,600 English card names, used to clean up OCR |
 
-Code: `js/pricing.js` (search, prices, valuation, shared by the app **and** the Action), `js/github.js` (repo as
-database), `js/store.js` (state), `js/ocr.js`, `js/image.js`, `js/charts.js`, `js/app.js` + `js/add.js` (screens),
-`js/scan.js` (live scanner), `js/vision.js` (card finding + quality hints), `js/fingerprint.js` (picture matching),
-`js/sets.js` (master-set checklists), `sw.js` (offline), `scripts/snapshot.mjs` + `.github/workflows/price-snapshot.yml`
-(daily job). `dev/` holds test helpers (simulated camera scenes, an in-memory GitHub); the app doesn't load them.
+Database rules (`supabase/schema.sql`) let each signed-in person read and change only their own rows and photo
+folder; prices are read-only to everyone but the daily job. Signed-out visitors can't read anything.
+
+Code: `js/pricing.js` (search, prices, valuation, shared by the app **and** the Action), `js/store.js` (accounts,
+state, saving), `js/config.js` (which Supabase project), `js/ocr.js`, `js/image.js`, `js/charts.js`, `js/app.js` +
+`js/add.js` (screens), `js/scan.js` (live scanner), `js/vision.js` (card finding + quality hints),
+`js/fingerprint.js` (picture matching), `js/sets.js` (master-set checklists), `sw.js` (offline),
+`scripts/snapshot.mjs` + `.github/workflows/price-snapshot.yml` (daily job). `dev/` holds test helpers (simulated
+camera scenes); the app doesn't load them.
 
 ---
-
 ## Why it's built this way
 
 **A static PWA with no framework and no build step.** GitHub Pages serves static files, and iOS installs
 any site with a manifest and an apple-touch-icon. Plain ES modules mean no `npm install`, no bundler,
 no build in CI, and nothing to break when a dependency changes. The whole thing is about 4,200 lines you can read.
 
-**The repo is the database.** You asked for a JSON file in the repo or a free-tier DB. The repo wins
-because the daily price job already runs *inside* the repo. It reads the collection and writes history with
-the built-in `GITHUB_TOKEN`, with no external service, connection string or secret to manage. Free-tier
-databases (Supabase, Firebase) pause or expire after inactivity, and would need a second credential in the
-Action. You also get version history and a backup of every change for free (`git log data/collection.json`).
+**Accounts and data in Supabase.** The first version saved everything as files in this GitHub repository. That
+was simple, but free GitHub Pages needs a public repository, so the collection was public, and friends could only
+join with their own GitHub repository and token. A free Supabase project gives sign-in, a database with per-user
+security rules, and private photo storage, while the app itself stays a static site on Pages. Prices are stored
+once per card for everybody, so a card many friends own is looked up once a day.
 
-**One writer per file.** The phone writes `collection.json` and photos. The Action writes `prices.json` and
-`history.json`. Because nothing is ever edited by both, the two can't clobber each other. A save that races
-the nightly commit just retries on top of it: `github.js` rebuilds the commit from the new tip. The Action does
-the same with `git pull --rebase`. This was tested against a simulated mid-save commit.
-
-**One commit per action (Git Data API).** Adding a card is three files: photo, thumbnail and collection.json.
-The simpler Contents API would make that three commits, and a dropped connection between them would leave the
-collection pointing at a photo that doesn't exist. Building one tree and one commit makes every save all-or-nothing.
-
+**One row per card.** Adding, editing or deleting a card changes just that row, so two phones can't overwrite each
+other's unrelated changes, and a save is small however big the collection gets.
 **OCR on the phone (Tesseract.js) instead of a cloud OCR API.** It's free with no quota, there's no API key to
 hide (a static site can't keep secrets), and your photos don't go to a third party. The cost is about 5 MB
 downloaded the first time you scan, which is then cached. Testing showed raw OCR on stylised card titles is
@@ -145,7 +150,7 @@ data, so the first open of a master set makes one request per card (~250 for a m
 it for a week. Where TCGdex lists a holo that TCGplayer doesn't sell (common for modern commons), the checklist
 trusts TCGplayer, so you aren't asked to hunt a version that doesn't exist.
 
-**Collections live in `collection.json`, and history records each collection's value.** Each item belongs to at
+**Each card belongs to at most one collection, and history records each collection's value.** Each item belongs to at
 most one collection. The daily snapshot stores the total per collection, so ticking or unticking *Leave out of main
 portfolio* re-draws the whole history chart under the new setting, not just today.
 
@@ -178,30 +183,11 @@ both light and dark mode. Type is shown by legend and name as well as colour, an
 **Today is drawn live.** The charts use the daily history plus a point for *now*, computed in the app. A new
 collection gets a chart before the first nightly run, and edits show up right away.
 
-**Photos are resized on the phone.** iPhone photos are 3–6 MB. Git keeps every version forever, so the app
-commits a 1600 px JPEG and a 480 px thumbnail (~300 KB per card). A 1,000-card binder is ~300 MB, well inside
-GitHub's recommended 1 GB per repo.
+**Photos are resized on the phone.** iPhone photos are 3–6 MB; the app saves a scanner crop or 1600 px JPEG and a
+small thumbnail (well under 300 KB per card). The free Supabase plan stores 1 GB of photos across all accounts.
 
 **Offline.** A service worker caches the app shell, card images and the OCR engine. Your last-loaded collection
 is kept on the phone, so the app opens and shows values with no signal. Adding or editing needs a connection.
-
----
-
-## Keeping the collection private
-
-Free GitHub Pages requires a public repo. To keep your collection and photos private at no cost, split it in two:
-
-1. **App repo (public):** this code, served by Pages.
-2. **Data repo (private):** create it, then copy in `data/`, `assets/`, `js/pricing.js`, `scripts/`,
-   `.github/` and `package.json`. The Action runs there, and private repos get 2,000 free Action minutes a
-   month, of which this uses ~30.
-3. In the app's Settings, enter the **data** repo's name, with a token scoped to the data repo.
-
-The app reads and writes through the API with your token, so it doesn't matter that the data isn't on Pages.
-Photos are fetched with the token and cached on the phone.
-
-Security note: the token lives in the phone's `localStorage` for `<you>.github.io`, an origin shared by all your
-Pages sites. Keep it scoped to the one data repo with only the permissions above.
 
 ---
 
@@ -210,15 +196,14 @@ Pages sites. Keep it scoped to the one data repo with only the permissions above
 ```powershell
 python -m http.server 8765
 ```
-Then open http://localhost:8765. Without a token the app reads the `data/` files read-only.
+Then open http://localhost:8765 and sign in; it uses the project in `js/config.js`.
 
 ```powershell
-node scripts/snapshot.mjs
+$env:SUPABASE_URL = "https://<project>.supabase.co"; $env:SUPABASE_SECRET_KEY = "<secret key>"; node scripts/snapshot.mjs
 ```
-This runs the price job against `data/` (Node 20+).
+This runs the price job (Node 20+).
 
 To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refresh their cache.
-
 ## Known limits
 
 - Recognition is for English cards with an official image on TCGdex. Very new promos may have none yet: use search.
@@ -228,7 +213,10 @@ To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refre
   print and offers the others under *Not this card?*.
 - Holo vs reverse holo is assumed, not seen (see [Scanning](#scanning)).
 - If the scanner won't recognise cards, tap *Not working? Send a test frame* in it. It saves the camera picture and what
-  the scanner made of it to `debug/` in the repo, so the problem can be reproduced. Delete that folder any time.
+  the scanner made of it to a `debug` folder next to your photos (Supabase *Storage → photos*), so the problem can be reproduced.
 - TCGplayer market prices are for ungraded near-mint copies. Condition multipliers are estimates, not sales data.
+- Free Supabase projects pause after a week with no activity; the daily price job keeps it awake. If it ever pauses,
+  *Restore* it from the Supabase dashboard.
+- Password reset emails can't be sent on the free email service (see [Using it](#using-it-you-and-your-friends)).
 - GitHub may run the cron job late at busy times. On public repos it disables scheduled workflows after 60 days
   without repository activity. Re-enable it in the Actions tab if that happens.
