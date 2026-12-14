@@ -1964,6 +1964,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:31.339Z"
+  },
+  {
+   "id": "e5600c5370fd",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-031",
+   "name": "Eelektrik",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "031",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/031/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.17,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:38.554Z"
   }
  ],
  "collections": [
