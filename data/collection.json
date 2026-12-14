@@ -1831,6 +1831,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:40:44.725Z"
+  },
+  {
+   "id": "e68729f52aa0",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-027",
+   "name": "Cryogonal",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "027",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/027/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.11,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:40:57.538Z"
   }
  ],
  "collections": [
