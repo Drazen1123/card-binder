@@ -1090,6 +1090,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:35:49.386Z"
+  },
+  {
+   "id": "e61ee6a3e22c",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-006",
+   "name": "Petilil",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "006",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/006/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.15,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:35:56.764Z"
   }
  ],
  "collections": [
