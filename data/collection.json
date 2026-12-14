@@ -3864,6 +3864,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:54:50.105Z"
+  },
+  {
+   "id": "51823ac80624",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-083",
+   "name": "N's Plan",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "083",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/083/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.21,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:54:50.737Z"
   }
  ],
  "collections": [
