@@ -3370,6 +3370,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:51:55.587Z"
+  },
+  {
+   "id": "d8c393150dcb",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-071",
+   "name": "Pidove",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "071",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/071/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.15,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:52:16.550Z"
   }
  ],
  "collections": [
