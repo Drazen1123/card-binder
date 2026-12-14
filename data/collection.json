@@ -3902,6 +3902,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:54:50.437Z"
+  },
+  {
+   "id": "d33de260ac46",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-084",
+   "name": "Pokégear 3.0",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "084",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/084/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:55:06.732Z"
   }
  ],
  "collections": [
