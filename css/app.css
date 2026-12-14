@@ -330,3 +330,12 @@ body.scanning { overflow: hidden; }
 [hidden] { display: none !important; }
 
 .col-strip::-webkit-scrollbar { display: none; }
+/* ---------------------------------------------------------------- sign in */
+body.signed-out .tabbar { display: none; }
+.auth { max-width: 420px; margin: 0 auto; padding: 48px 4px 24px; display: grid; gap: 14px; text-align: center; }
+.auth h1 { margin: 0; font-size: 28px; }
+.auth p { margin: 0; }
+.auth .form { text-align: left; }
+.auth-icon { width: 72px; height: 72px; border-radius: 16px; margin: 0 auto; }
+.inline-details { margin: 8px 0; }
+.inline-details summary { cursor: pointer; color: var(--text-secondary); margin-bottom: 8px; }
