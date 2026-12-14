@@ -37,9 +37,35 @@ export function scene(card, o = {}) {
   ctx.translate(guide.x + guide.w / 2 + (o.dx ?? pick(-25, 25)), guide.y + guide.h / 2 + (o.dy ?? pick(-25, 25)));
   ctx.rotate(((o.rot ?? pick(-2.5, 2.5)) * Math.PI) / 180);
   ctx.filter = `brightness(${o.bright ?? pick(0.75, 1.15)}) contrast(${o.contrast ?? pick(0.85, 1.1)}) saturate(${pick(0.8, 1.2)}) blur(${o.blur ?? pick(0, 1.2)}px)`;
-  ctx.drawImage(card, -w / 2, -h / 2, w, h);
+  if (o.persp) {
+    // phone not square over the card: the far edge looks narrower (drawn in horizontal strips)
+    const strips = 120;
+    const sh = card.naturalHeight / strips;
+    for (let i = 0; i < strips; i++) {
+      const f = i / strips; // 0 top .. 1 bottom
+      const k = 1 - o.persp * (1 - f) + o.persp / 2; // top narrower, keep mean width
+      ctx.drawImage(card, 0, i * sh, card.naturalWidth, sh + 0.5, (-w * k) / 2, -h / 2 + f * h, w * k, h / strips + 0.6);
+    }
+  } else ctx.drawImage(card, -w / 2, -h / 2, w, h);
+  if (o.finger) {
+    // a thumb over the bottom-left edge
+    ctx.filter = 'blur(3px)';
+    ctx.fillStyle = '#c99a7d';
+    ctx.beginPath();
+    ctx.ellipse(-w / 2 + w * 0.05, h * 0.3, w * 0.13, h * 0.09, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
   ctx.filter = 'none';
+  if (o.defocus) {
+    // the whole picture soft, like a camera that can't focus that close
+    const tmp = F.makeCanvas(W, H);
+    const t = tmp.getContext('2d');
+    t.filter = `blur(${o.defocus}px)`;
+    t.drawImage(c, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(tmp, 0, 0);
+  }
   // colour cast (warm indoor light)
   ctx.globalCompositeOperation = 'multiply';
   ctx.fillStyle = o.cast || `rgb(255,${pick(225, 255) | 0},${pick(190, 255) | 0})`;
@@ -53,6 +79,15 @@ export function scene(card, o = {}) {
     r.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = r;
     ctx.fillRect(0, 0, W, H);
+  }
+  if (o.noise) {
+    // sensor noise (dim room)
+    const d = ctx.getImageData(0, 0, W, H);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const n = (rnd() + rnd() + rnd() - 1.5) * o.noise * 2;
+      d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n;
+    }
+    ctx.putImageData(d, 0, 0);
   }
   return { canvas: c, guide };
 }
