@@ -1641,6 +1641,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:39:30.825Z"
+  },
+  {
+   "id": "b9656b7881bb",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-021",
+   "name": "Seismitoad",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "021",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/021/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.15,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:36.481Z"
   }
  ],
  "collections": [
