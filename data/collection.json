@@ -594,6 +594,27 @@
    "addedAt": "2026-12-14T19:22:32.256Z",
    "photo": "photos/4eaeff9b85d4.jpg",
    "thumb": "photos/4eaeff9b85d4.thumb.jpg"
+  },
+  {
+   "id": "51937d43311c",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-136",
+   "name": "Krokorok",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "136",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/136/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 7.42,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:37.408Z",
+   "photo": "photos/51937d43311c.jpg",
+   "thumb": "photos/51937d43311c.thumb.jpg"
   }
  ],
  "collections": [
