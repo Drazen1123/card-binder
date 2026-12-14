@@ -1033,6 +1033,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:35:30.177Z"
+  },
+  {
+   "id": "f91923fb9fc6",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-004",
+   "name": "Pansage",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "004",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/004/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.19,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:35:31.586Z"
   }
  ],
  "collections": [
