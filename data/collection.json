@@ -4078,6 +4078,27 @@
    "addedAt": "2026-12-14T20:19:48.142Z",
    "photo": "photos/8a1ba53afb98.jpg",
    "thumb": "photos/8a1ba53afb98.thumb.jpg"
+  },
+  {
+   "id": "3f843e78f653",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-100",
+   "name": "Simisear",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "100",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/100/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 8.2,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:19:53.242Z",
+   "photo": "photos/3f843e78f653.jpg",
+   "thumb": "photos/3f843e78f653.thumb.jpg"
   }
  ],
  "collections": [
