@@ -136,6 +136,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:19:00.108Z"
+  },
+  {
+   "id": "f363d51972ad",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-002",
+   "name": "Servine",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "002",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/002/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.18,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:18:59.493Z"
   }
  ],
  "collections": [
