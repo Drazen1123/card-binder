@@ -3769,6 +3769,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:54:13.286Z"
+  },
+  {
+   "id": "11d625accbf9",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-081",
+   "name": "Energy Coin",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "081",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/081/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.16,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:54:23.808Z"
   }
  ],
  "collections": [
