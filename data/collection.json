@@ -2762,6 +2762,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:47:38.254Z"
+  },
+  {
+   "id": "64a6e43e1a5f",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-054",
+   "name": "Venipede",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "054",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/054/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.19,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:47:38.698Z"
   }
  ],
  "collections": [
