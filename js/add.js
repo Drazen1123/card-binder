@@ -12,7 +12,7 @@
 import * as store from './store.js';
 import { processPhoto } from './image.js';
 import { readCard, readCert, warmUp } from './ocr.js';
-import { analyzeFrame, cardCrops, cropCard, CARD_RATIO } from './vision.js';
+import { analyzeFrame, cardCrops, sleeveCrops, cropCard, CARD_RATIO } from './vision.js';
 import { fingerprint, rank, withFingerprints } from './fingerprint.js';
 import { CONDITIONS, CONDITION_LABELS, findCandidates, getCard, getSets, getEurUsd, toUSD, parseCollectorNumber, round2, nameScore, finishOf } from './pricing.js';
 import { $, $$, esc, money, uid, toast, busy, queryParams } from './util.js';
@@ -109,7 +109,8 @@ function addRaw(el) {
       $('#photoLabel', el).textContent = 'Retake photo';
       status('Finding the card in the photo…');
       const found = detectCard(photos.img);
-      cardFps = found ? cardCrops(photos.img, found.box).map(fingerprint) : null;
+      // the outline may be a sleeve or toploader around the card: compare those crops too
+      cardFps = found ? [...cardCrops(photos.img, found.box), ...sleeveCrops(photos.img, found.box)].map(fingerprint) : null;
       const r = await readCard(found ? cropCard(photos.img, found.box, 1000) : photos.img, status);
       form.name.value = r.name;
       form.number.value = r.number ? `${r.number}${r.total ? '/' + r.total : ''}` : '';

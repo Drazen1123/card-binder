@@ -13,7 +13,7 @@
 // what stops a misread "11/059" from adding the wrong Charizard.
 
 import * as store from './store.js';
-import { analyzeFrame, cardCrops, guideCrops, cropCard, sigDiff, MESSAGES } from './vision.js';
+import { analyzeFrame, cardCrops, guideCrops, sleeveCrops, sleeveBoxes, cropCard, sigDiff, MESSAGES } from './vision.js';
 import { drawRegion } from './fingerprint.js';
 import { fingerprint, rank, withFingerprints } from './fingerprint.js';
 import { readCard, warmUp } from './ocr.js';
@@ -224,10 +224,10 @@ export function renderScan(el, colId) {
       crops = a.found === 'edges' ? cardCrops(video, a.box) : guideCrops(video, a.guideBox);
       let fps = crops.map(fingerprint);
       ranked = rank(fps, refs);
-      // An outline that doesn't match anything may be the wrong lines (a grey card on a grey
-      // table): also try the card where the guide is.
+      // An outline that doesn't match anything may be a sleeve or toploader (the card is inside
+      // it), or the wrong lines (a grey card on a grey table): try those places too.
       if (a.found === 'edges' && !(ranked[0]?.score <= ACCEPT)) {
-        const more = guideCrops(video, a.guideBox);
+        const more = [...sleeveCrops(video, a.box), ...guideCrops(video, a.guideBox)];
         crops = crops.concat(more);
         fps = fps.concat(more.map(fingerprint));
         ranked = rank(fps, refs);
@@ -289,7 +289,8 @@ export function renderScan(el, colId) {
     const maxTries = a.found === 'edges' ? 3 : 2;
     if (readable && ocr.tries < maxTries && Date.now() - ocr.last > 800 && (a.found === 'guide' || Date.now() - okSince > 300)) {
       ocr.sig = a.sig;
-      runOcr(a.box);
+      // every other try reads where the card would sit in a toploader, in case it's in one
+      runOcr(ocr.tries % 2 === 1 && a.found === 'edges' ? sleeveBoxes(a.box)[1] : a.box);
       return say('Reading the card…');
     }
     if (ocr.tries >= maxTries && readable) return say('Can’t identify this card. Line it up with the corners, or search by name below.', 'warn');

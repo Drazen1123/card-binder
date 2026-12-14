@@ -238,15 +238,17 @@ export function analyzeFrame(src, guide) {
     return { status, found: 'guide', pass: 'none', box: guideBox, guideBox, metrics, sig };
   }
 
-  const left = best.L.pos, right = best.R.pos, top = best.T.pos, bottom = best.B.pos;
-  const a = toSrc(left, top);
-  const b = toSrc(right, bottom);
   // Tilt, from the four edges' slopes (in source pixels). x = pos + s*y on the sides,
   // y = pos + s*x on top and bottom; a card turned clockwise by t has s = -tan t on the sides.
-  const angle =
-    ((Math.atan((-best.L.slope * kx) / ky) + Math.atan((-best.R.slope * kx) / ky) + Math.atan((best.T.slope * ky) / kx) + Math.atan((best.B.slope * ky) / kx)) / 4) *
-    (180 / Math.PI);
-  const box = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, angle };
+  const toBox = (q) => {
+    const a = toSrc(q.L.pos, q.T.pos), b = toSrc(q.R.pos, q.B.pos);
+    const angle = ((Math.atan((-q.L.slope * kx) / ky) + Math.atan((-q.R.slope * kx) / ky) + Math.atan((q.T.slope * ky) / kx) + Math.atan((q.B.slope * ky) / kx)) / 4) * (180 / Math.PI);
+    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, angle };
+  };
+  const box = toBox(best);
+
+  // In a sleeve or toploader this is usually the plastic's outline; sleeveCrops covers that.
+  const left = best.L.pos, right = best.R.pos, top = best.T.pos, bottom = best.B.pos;
   const metrics = measure(g, W, left, top, right, bottom);
   const out = { found: 'edges', pass, box, guideBox, metrics, sig };
   const bh = bottom - top;
@@ -295,8 +297,10 @@ export function sigDiff(a, b) {
  * 1/cos t; the real size is box * cos t.
  */
 export const ANGLES = [0, -3, 3, -6, 6, -9, 9];
+// Crops only feed fingerprints, which work on a 60 px wide copy: twice that is plenty.
+export const CROP_W = 120;
 
-export function cardCrops(src, box, width = 240, angles = box.angle != null ? [box.angle, box.angle - 2, box.angle + 2, ...ANGLES] : ANGLES) {
+export function cardCrops(src, box, width = CROP_W, angles = box.angle != null ? [box.angle, box.angle - 2, box.angle + 2, ...ANGLES] : ANGLES) {
   const height = Math.round(width / CARD_RATIO);
   const pad = 0.12;
   const rw = box.w * (1 + 2 * pad), rh = box.h * (1 + 2 * pad);
@@ -335,10 +339,38 @@ export function guideCrops(src, box) {
   for (const [s, dx, dy] of tries) {
     const w = box.w * s, h = box.h * s;
     const b = { x: box.x + (box.w - w) / 2 + dx * box.w, y: box.y + (box.h - h) / 2 + dy * box.h, w, h, angle: null };
-    out.push(...cardCrops(src, b, 240, s === 1 || s === 0.92 && !dx && !dy ? [0, -4, 4] : [0]));
+    out.push(...cardCrops(src, b, CROP_W, s === 1 || s === 0.92 && !dx && !dy ? [0, -4, 4] : [0]));
   }
   return out;
 }
+
+/**
+ * Crops for a card inside a sleeve or toploader whose outline is `box`. A toploader is
+ * ~76 x 102 mm around a 63 x 88 card, which slides to the top, middle or bottom; a penny
+ * sleeve is ~66 x 92. The lines of the card itself are often lost in the plastic's own
+ * edges and reflections, so these come from the sizes instead. The matcher keeps whichever
+ * crop (bare card, inner outline, these) fits best.
+ */
+export function sleeveBoxes(box) {
+  const a = box.angle ?? 0;
+  const r = (a * Math.PI) / 180;
+  // fw, fh: the card's size as a share of the outline; fy: its top edge, from the outline's top
+  const at = (fw, fh, fy) => {
+    const w = box.w * fw, h = box.h * fh;
+    const dy = box.h * (fy + fh / 2 - 0.5); // card centre below the outline's, along its tilt
+    const cx = box.x + box.w / 2 - dy * Math.sin(r), cy = box.y + box.h / 2 + dy * Math.cos(r);
+    return { x: cx - w / 2, y: cy - h / 2, w, h, angle: a };
+  };
+  const tw = 63 / 76, th = 88 / 102;
+  return [
+    at(tw, th, 1 - th - 0.015), // toploader, card at the bottom
+    at(tw, th, (1 - th) / 2), // ...in the middle
+    at(tw, th, 0.015), // ...at the top
+    at(63 / 66, 88 / 92, 0.02), // penny sleeve
+  ];
+}
+
+export const sleeveCrops = (src, box) => sleeveBoxes(box).flatMap((b) => cardCrops(src, b, CROP_W, [b.angle]));
 
 /** One straightened crop at a known angle, at good resolution (for OCR and the saved photo). */
 export function cropCard(src, box, width = 900, angle = 0) {

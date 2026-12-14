@@ -128,14 +128,88 @@ function colorGrid(canvas, sx, sy, sw, sh) {
   return v;
 }
 
+// ---------------------------------------------------------------- reflections
+//
+// A card in a sleeve or toploader reflects the room: soft white streaks over the picture.
+// A reflection mixes white into every pixel under it, seen = (1 - a) * card + a * 255, with
+// `a` changing slowly across the card; a dim or warm room scales the pixels instead. Both
+// are, locally, a straight-line change of brightness. Stretching every pixel between the
+// darkest and brightest value of its small neighbourhood undoes any such change, so the
+// card looks the same with or without the glare. The official images get the same
+// treatment, so both sides stay comparable. On simulated toploader frames this doubled the
+// gap between the right card and the nearest wrong one; bare cards match as well as before.
+
+const FW = 60, FH = 84; // working size (the 32x32 hashes don't need more), ~1 ms per card
+const R = 5; // neighbourhood radius in working pixels, ~8% of the card's width
+const MIN_RANGE = 40; // don't blow up flat areas (plain borders, sky) into noise
+
+function minFilter(src, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let m = 255;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) m = Math.min(m, src[y * w + k]);
+      tmp[y * w + x] = m;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      let m = 255;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) m = Math.min(m, tmp[k * w + x]);
+      out[y * w + x] = m;
+    }
+  }
+  return out;
+}
+
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let s = 0, n = 0;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++, n++) s += src[y * w + k];
+      tmp[y * w + x] = s / n;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      let s = 0, n = 0;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++, n++) s += tmp[k * w + x];
+      out[y * w + x] = s / n;
+    }
+  }
+  return out;
+}
+
+function removeReflections(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const dark = new Float32Array(w * h), lit = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    dark[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    lit[i] = 255 - Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); // inverted: a min filter finds the max
+  }
+  // smoothed, so the patch edges don't show up as blocks in the hash
+  const lo = boxBlur(minFilter(dark, w, h, R), w, h, R);
+  const hi = boxBlur(minFilter(lit, w, h, R), w, h, R);
+  for (let i = 0; i < w * h; i++) {
+    const m = Math.min(lo[i], 235);
+    const k = 255 / Math.max(MIN_RANGE, 255 - hi[i] - m);
+    for (let c = 0; c < 3; c++) d[i * 4 + c] = (d[i * 4 + c] - m) * k; // the array clamps to 0..255
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
 /** Fingerprint of a card image that is already cropped to the card's edges. */
 export function fingerprint(cardCanvasOrImage) {
   const [w, h] = sizeOf(cardCanvasOrImage);
-  const card = drawRegion(cardCanvasOrImage, 0, 0, w, h, CARD_W, CARD_H);
-  const ax = ART.x * CARD_W, ay = ART.y * CARD_H, aw = ART.w * CARD_W, ah = ART.h * CARD_H;
+  const card = removeReflections(drawRegion(cardCanvasOrImage, 0, 0, w, h, FW, FH));
+  const ax = ART.x * FW, ay = ART.y * FH, aw = ART.w * FW, ah = ART.h * FH;
   return {
     art: phash(card, ax, ay, aw, ah),
-    full: phash(card, 0, 0, CARD_W, CARD_H),
+    full: phash(card, 0, 0, FW, FH),
     color: colorGrid(card, ax, ay, aw, ah),
   };
 }
@@ -199,7 +273,14 @@ export function decodeFp(s) {
 // ---------------------------------------------------------------- reference fingerprints
 
 const memo = new Map();
-const LS_PREFIX = 'fp1:';
+// fp3: fingerprints with reflection removal. Older cached ones are cleared on load.
+const LS_PREFIX = 'fp3:';
+try {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (/^fp[12]:/.test(k || '')) localStorage.removeItem(k);
+  }
+} catch {}
 
 function loadImg(url) {
   return new Promise((resolve, reject) => {
