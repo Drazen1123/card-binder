@@ -1508,6 +1508,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:38:29.814Z"
+  },
+  {
+   "id": "dd34b756554e",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-017",
+   "name": "Panpour",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "017",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/017/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.2,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:38:30.197Z"
   }
  ],
  "collections": [
