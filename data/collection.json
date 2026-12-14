@@ -1546,6 +1546,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:38:44.328Z"
+  },
+  {
+   "id": "3edd58b890d9",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-018",
+   "name": "Simipour",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "018",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/018/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.12,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:38:43.776Z"
   }
  ],
  "collections": [
