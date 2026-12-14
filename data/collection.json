@@ -1584,6 +1584,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:39:09.828Z"
+  },
+  {
+   "id": "b417f7d3b548",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-019",
+   "name": "Tympole",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "019",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/019/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.12,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:10.544Z"
   }
  ],
  "collections": [
