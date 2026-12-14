@@ -405,6 +405,27 @@
    "addedAt": "2026-12-14T19:21:53.381Z",
    "photo": "photos/0550634e3c4d.jpg",
    "thumb": "photos/0550634e3c4d.thumb.jpg"
+  },
+  {
+   "id": "661e4a41e6a5",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-113",
+   "name": "Tynamo",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "113",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/113/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 15.19,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:21:57.519Z",
+   "photo": "photos/661e4a41e6a5.jpg",
+   "thumb": "photos/661e4a41e6a5.thumb.jpg"
   }
  ],
  "collections": [
