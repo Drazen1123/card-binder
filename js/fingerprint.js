@@ -6,12 +6,13 @@
 // candidates that don't look like the card, and the scanner simply keeps looking instead
 // of saving the wrong card.
 //
-// A fingerprint is three small, cheap features of the card image:
+// A fingerprint is four small, cheap features of the card image:
 //   art  - 64-bit perceptual hash (DCT) of the artwork window: shapes, robust to blur/light
 //   full - 64-bit perceptual hash of the whole card: frame layout, text blocks
 //   color- 6x4 grid of average colours of the artwork, normalised per channel so a warm or
 //          dim room doesn't matter, only the relative colours do
-// All three are compared at once; see `distance`.
+//   hog  - which way the lines run in each of 10x14 cells: survives holo foil and plastic
+// All four are compared at once; see `distance`, and `confident` for when to accept.
 
 export const CARD_W = 240;
 export const CARD_H = 336; // 63 x 88 mm
@@ -63,12 +64,38 @@ export function drawRegion(src, sx, sy, sw, sh, w, h) {
   return out;
 }
 
-function grayOf(canvas) {
-  const { width: w, height: h } = canvas;
-  const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-  const g = new Float32Array(w * h);
-  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-  return g;
+// Everything below works on plain arrays of the 60 x 84 working copy: reading pixels back
+// from a canvas is the slow part on a phone, so it is done once per card.
+
+/** One colour plane (or grey) of RGBA pixels. */
+function plane(d, n, c) {
+  const p = new Float32Array(n);
+  if (c === 'gray') for (let i = 0; i < n; i++) p[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  else for (let i = 0; i < n; i++) p[i] = d[i * 4 + c];
+  return p;
+}
+
+/** Area-average a region of a w-wide plane down to ow x oh. */
+function shrink(p, w, sx, sy, sw, sh, ow, oh) {
+  const out = new Float32Array(ow * oh);
+  const fx = sw / ow, fy = sh / oh;
+  for (let oy = 0; oy < oh; oy++) {
+    const y0 = sy + oy * fy, y1 = y0 + fy;
+    for (let ox = 0; ox < ow; ox++) {
+      const x0 = sx + ox * fx, x1 = x0 + fx;
+      let s = 0, n = 0;
+      for (let y = Math.floor(y0); y < y1; y++) {
+        const wy = Math.min(y + 1, y1) - Math.max(y, y0);
+        for (let x = Math.floor(x0); x < x1; x++) {
+          const wgt = wy * (Math.min(x + 1, x1) - Math.max(x, x0));
+          s += p[y * w + x] * wgt;
+          n += wgt;
+        }
+      }
+      out[oy * ow + ox] = n ? s / n : 0;
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- pHash
@@ -80,9 +107,8 @@ const COS = (() => {
   return t;
 })();
 
-function phash(canvas, sx, sy, sw, sh) {
-  const small = drawRegion(canvas, sx, sy, sw, sh, N, N);
-  const g = grayOf(small);
+function phash(gray, w, sx, sy, sw, sh) {
+  const g = shrink(gray, w, sx, sy, sw, sh, N, N);
   // 2-D DCT, only the 8x8 lowest frequencies are needed.
   const rows = new Float32Array(8 * N);
   for (let u = 0; u < 8; u++) {
@@ -111,19 +137,18 @@ function phash(canvas, sx, sy, sw, sh) {
   return [hi >>> 0, lo >>> 0];
 }
 
-function colorGrid(canvas, sx, sy, sw, sh) {
+function colorGrid(d, w, h, sx, sy, sw, sh) {
   const GX = 6, GY = 4;
-  const small = drawRegion(canvas, sx, sy, sw, sh, GX, GY);
-  const d = small.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, GX, GY).data;
   const v = new Float32Array(GX * GY * 3);
   for (let c = 0; c < 3; c++) {
+    const s = shrink(plane(d, w * h, c), w, sx, sy, sw, sh, GX, GY);
     let mean = 0;
-    for (let i = 0; i < GX * GY; i++) mean += d[i * 4 + c];
+    for (let i = 0; i < GX * GY; i++) mean += s[i];
     mean /= GX * GY;
     let sd = 0;
-    for (let i = 0; i < GX * GY; i++) sd += (d[i * 4 + c] - mean) ** 2;
+    for (let i = 0; i < GX * GY; i++) sd += (s[i] - mean) ** 2;
     sd = Math.sqrt(sd / (GX * GY)) || 1;
-    for (let i = 0; i < GX * GY; i++) v[i * 3 + c] = (d[i * 4 + c] - mean) / sd;
+    for (let i = 0; i < GX * GY; i++) v[i * 3 + c] = (s[i] - mean) / sd;
   }
   return v;
 }
@@ -181,11 +206,8 @@ function boxBlur(src, w, h, r) {
   return out;
 }
 
-function removeReflections(canvas) {
-  const w = canvas.width, h = canvas.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
+/** Evens out reflections in RGBA pixels d (w x h), in place. */
+function removeReflections(d, w, h) {
   const dark = new Float32Array(w * h), lit = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) {
     dark[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
@@ -199,18 +221,77 @@ function removeReflections(canvas) {
     const k = 255 / Math.max(MIN_RANGE, 255 - hi[i] - m);
     for (let c = 0; c < 3; c++) d[i * 4 + c] = (d[i * 4 + c] - m) * k; // the array clamps to 0..255
   }
-  ctx.putImageData(img, 0, 0);
-  return canvas;
+  return d;
 }
+
+/** The card's pixels at working size with reflections evened out: what fingerprints use. */
+function workingPixels(cardCanvasOrImage) {
+  const [w, h] = sizeOf(cardCanvasOrImage);
+  const c = drawRegion(cardCanvasOrImage, 0, 0, w, h, FW, FH);
+  return removeReflections(c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, FW, FH).data, FW, FH);
+}
+
+/** The same as a canvas, to look at (development). */
+export function prepared(cardCanvasOrImage) {
+  const c = makeCanvas(FW, FH);
+  c.getContext('2d').putImageData(new ImageData(workingPixels(cardCanvasOrImage), FW, FH), 0, 0);
+  return c;
+}
+
+// ---------------------------------------------------------------- edge directions
+//
+// The hashes above see shapes as light and dark areas, and a holo card behind three layers
+// of plastic (binder pocket, toploader, sleeve) changes light and dark a lot: rainbow foil,
+// reflections of the room. Which way the lines of the drawing run changes much less. So the
+// card is also described by a histogram of edge directions in each of 10 x 14 cells
+// ("HOG"). On photos of cards in a binder, in toploaders, in sleeves, this put the right card
+// first out of its whole set in 5 of 5 cases (the hashes alone: 4 of 5, by smaller margins).
+
+const HOG_X = 10, HOG_Y = 14, HOG_BINS = 8;
+
+function hog(g, w, h) {
+  const v = new Float32Array(HOG_X * HOG_Y * HOG_BINS);
+  for (let y = 1; y < h - 1; y++) {
+    const cy = Math.min(HOG_Y - 1, Math.floor((y / h) * HOG_Y));
+    for (let x = 1; x < w - 1; x++) {
+      const dx = g[y * w + x + 1] - g[y * w + x - 1];
+      const dy = g[(y + 1) * w + x] - g[(y - 1) * w + x];
+      const m = Math.hypot(dx, dy);
+      if (m < 1) continue;
+      let a = Math.atan2(dy, dx);
+      if (a < 0) a += Math.PI; // a line's direction, not which side is brighter
+      const fb = (a / Math.PI) * HOG_BINS - 0.5;
+      const b0 = Math.floor(fb), t = fb - b0;
+      const cell = (cy * HOG_X + Math.min(HOG_X - 1, Math.floor((x / w) * HOG_X))) * HOG_BINS;
+      v[cell + ((b0 + HOG_BINS) % HOG_BINS)] += m * (1 - t);
+      v[cell + ((b0 + 1) % HOG_BINS)] += m * t;
+    }
+  }
+  // Each cell on its own scale (a dim corner counts as much as a bright one), but not
+  // blown up from nothing (+20), and no single direction dominating (0.4 cap).
+  for (let c = 0; c < HOG_X * HOG_Y; c++) {
+    let s = 0;
+    for (let b = 0; b < HOG_BINS; b++) s += v[c * HOG_BINS + b] ** 2;
+    s = Math.sqrt(s) + 20;
+    for (let b = 0; b < HOG_BINS; b++) v[c * HOG_BINS + b] = Math.min(0.4, v[c * HOG_BINS + b] / s);
+  }
+  let s = 0;
+  for (const x of v) s += x * x;
+  s = Math.sqrt(s) || 1;
+  for (let i = 0; i < v.length; i++) v[i] /= s;
+  return v;
+}
+
 /** Fingerprint of a card image that is already cropped to the card's edges. */
 export function fingerprint(cardCanvasOrImage) {
-  const [w, h] = sizeOf(cardCanvasOrImage);
-  const card = removeReflections(drawRegion(cardCanvasOrImage, 0, 0, w, h, FW, FH));
+  const d = workingPixels(cardCanvasOrImage);
+  const gray = plane(d, FW * FH, 'gray');
   const ax = ART.x * FW, ay = ART.y * FH, aw = ART.w * FW, ah = ART.h * FH;
   return {
-    art: phash(card, ax, ay, aw, ah),
-    full: phash(card, 0, 0, FW, FH),
-    color: colorGrid(card, ax, ay, aw, ah),
+    art: phash(gray, FW, ax, ay, aw, ah),
+    full: phash(gray, FW, 0, 0, FW, FH),
+    color: colorGrid(d, FW, FH, ax, ay, aw, ah),
+    hog: hog(gray, FW, FH),
   };
 }
 
@@ -221,12 +302,49 @@ const popcount = (x) => {
 };
 const hamming = (a, b) => popcount(a[0] ^ b[0]) + popcount(a[1] ^ b[1]);
 
-/** Lower is more alike. Same card under phone-camera conditions scores ~10-25; different cards ~35+. */
+/**
+ * Lower is more alike. Half the hash-and-colour score (0 same .. ~60 unrelated) plus the
+ * edge-direction difference (0 same .. ~25 unrelated) x 3. Cards photographed in a binder,
+ * in toploaders: the right card ~42-72, a typical wrong one ~95.
+ */
 export function distance(a, b) {
   let c = 0;
   for (let i = 0; i < a.color.length; i++) c += (a.color[i] - b.color[i]) ** 2;
   c = Math.sqrt(c / a.color.length); // 0 (same) .. ~1.4 (unrelated)
-  return hamming(a.art, b.art) + 0.5 * hamming(a.full, b.full) + 14 * c;
+  let d = 0;
+  for (let i = 0; i < a.hog.length; i++) d += a.hog[i] * b.hog[i];
+  return 0.5 * (hamming(a.art, b.art) + 0.5 * hamming(a.full, b.full) + 14 * c) + 300 * (1 - d);
+}
+
+// When is the best match sure enough to add? Calibrated with the scanner's own crops on
+// photos of cards in a binder, in toploaders, in sleeves, framed 4 ways (on the card, on the
+// toploader, loose, off-centre), against every card of their set, and against 4 other sets
+// where the card is *not* among the candidates (80 frames: none may be accepted):
+//   - a close enough match (MATCH; right cards accepted 42-60, card absent 68.8+),
+//   - clearly ahead of the best differently-named card (LEAD; right 21-36, absent 0-12.2),
+//   - and, with enough candidates to tell, ahead by a good part of the way to a typical
+//     candidate (SPREAD; right 0.53-0.67, absent up to 0.45).
+// Some cards stay out of reach behind three layers of plastic (a dark full-art card scoring
+// 68 with a lead of 10, just like absent ones): better to miss them than add a wrong card.
+// Reprints with identical art (Base Set vs Base Set 2) can't always be told apart by picture;
+// there the best is taken and the others are offered under "Not this card?".
+export const MATCH = 66;
+const LEAD = 14;
+const SPREAD = 0.45;
+
+/** The best of `ranked` (from rank) if it is a confident match, else null. */
+export function confident(ranked) {
+  const best = ranked[0];
+  if (!best || best.score > MATCH) return null;
+  const rival = ranked.find((r) => r.name !== best.name);
+  if (!rival) return best;
+  const lead = rival.score - best.score;
+  if (lead < LEAD) return null;
+  if (ranked.length >= 30) {
+    const typical = ranked[Math.floor(ranked.length / 2)].score;
+    if (lead < SPREAD * (typical - best.score)) return null;
+  }
+  return best;
 }
 
 /**
@@ -253,34 +371,60 @@ export function rank(fp, candidates) {
   return scored;
 }
 
-// ---------------------------------------------------------------- (de)serialising for caches
+// ---------------------------------------------------------------- the phone's cache
+//
+// Reference fingerprints are kept on the phone (official images don't change), so a set is
+// downloaded once. With edge directions a fingerprint is ~4.6 KB: too big for localStorage
+// (5 MB, ~4 sets), so they live in IndexedDB. Bump FP_VERSION whenever fingerprints are
+// computed differently: the stored ones are then dropped. The older ones in localStorage
+// (before edge directions) are removed.
 
-export function encodeFp(fp) {
-  const bytes = new Int8Array(fp.color.length);
-  fp.color.forEach((v, i) => (bytes[i] = Math.max(-127, Math.min(127, Math.round(v * 40)))));
-  const hex = (n) => n.toString(16).padStart(8, '0');
-  return `${hex(fp.art[0])}${hex(fp.art[1])}${hex(fp.full[0])}${hex(fp.full[1])}${btoa(String.fromCharCode(...new Uint8Array(bytes.buffer)))}`;
+try {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (/^fp\d:/.test(k || '')) localStorage.removeItem(k);
+  }
+} catch {}
+
+const FP_VERSION = 5;
+let dbp = null;
+function db() {
+  dbp ||= new Promise((resolve) => {
+    try {
+      const req = indexedDB.open('master-setter-fingerprints', FP_VERSION);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (d.objectStoreNames.contains('fp')) d.deleteObjectStore('fp');
+        d.createObjectStore('fp');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null); // private mode etc.: work without a cache
+    } catch {
+      resolve(null);
+    }
+  });
+  return dbp;
 }
-
-export function decodeFp(s) {
-  const n = (i) => parseInt(s.slice(i, i + 8), 16) >>> 0;
-  const raw = atob(s.slice(32));
-  const bytes = new Int8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = (raw.charCodeAt(i) << 24) >> 24;
-  return { art: [n(0), n(8)], full: [n(16), n(24)], color: Float32Array.from(bytes, (b) => b / 40) };
+async function cacheGet(key) {
+  const d = await db();
+  if (!d) return null;
+  return new Promise((resolve) => {
+    const req = d.transaction('fp').objectStore('fp').get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => resolve(null);
+  });
+}
+async function cachePut(key, value) {
+  const d = await db();
+  if (!d) return;
+  try {
+    d.transaction('fp', 'readwrite').objectStore('fp').put(value, key);
+  } catch {}
 }
 
 // ---------------------------------------------------------------- reference fingerprints
 
 const memo = new Map();
-// fp3: fingerprints with reflection removal. Older cached ones are cleared on load.
-const LS_PREFIX = 'fp3:';
-try {
-  for (let i = localStorage.length - 1; i >= 0; i--) {
-    const k = localStorage.key(i);
-    if (/^fp[12]:/.test(k || '')) localStorage.removeItem(k);
-  }
-} catch {}
 
 function loadImg(url) {
   return new Promise((resolve, reject) => {
@@ -297,12 +441,10 @@ export async function referenceFp(cardId, imageUrl) {
   if (!imageUrl) return null;
   if (memo.has(cardId)) return memo.get(cardId);
   const p = (async () => {
-    const cached = localStorage.getItem(LS_PREFIX + cardId);
-    if (cached) return decodeFp(cached);
+    const cached = await cacheGet(cardId);
+    if (cached?.hog) return cached;
     const fp = fingerprint(await loadImg(imageUrl));
-    try {
-      localStorage.setItem(LS_PREFIX + cardId, encodeFp(fp));
-    } catch {}
+    cachePut(cardId, fp);
     return fp;
   })().catch(() => null);
   memo.set(cardId, p);

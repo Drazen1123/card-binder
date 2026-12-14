@@ -12,8 +12,8 @@
 import * as store from './store.js';
 import { processPhoto } from './image.js';
 import { readCard, readCert, warmUp } from './ocr.js';
-import { analyzeFrame, cardCrops, sleeveCrops, cropCard, CARD_RATIO } from './vision.js';
-import { fingerprint, rank, withFingerprints } from './fingerprint.js';
+import { analyzeFrame, scanCrops, cropCard, CARD_RATIO } from './vision.js';
+import { fingerprint, rank, confident, withFingerprints } from './fingerprint.js';
 import { CONDITIONS, CONDITION_LABELS, findCandidates, getCard, getSets, getEurUsd, toUSD, parseCollectorNumber, round2, nameScore, finishOf } from './pricing.js';
 import { $, $$, esc, money, uid, toast, busy, queryParams } from './util.js';
 
@@ -109,8 +109,8 @@ function addRaw(el) {
       $('#photoLabel', el).textContent = 'Retake photo';
       status('Finding the card in the photo…');
       const found = detectCard(photos.img);
-      // the outline may be a sleeve or toploader around the card: compare those crops too
-      cardFps = found ? [...cardCrops(photos.img, found.box), ...sleeveCrops(photos.img, found.box)].map(fingerprint) : null;
+      // the outline may be a sleeve or toploader around the card, or a binder pocket: all of those
+      cardFps = found ? [...scanCrops(photos.img, found, 1), ...scanCrops(photos.img, found, 2)].map(fingerprint) : null;
       const r = await readCard(found ? cropCard(photos.img, found.box, 1000) : photos.img, status);
       form.name.value = r.name;
       form.number.value = r.number ? `${r.number}${r.total ? '/' + r.total : ''}` : '';
@@ -160,9 +160,7 @@ function addRaw(el) {
       const score = new Map(ranked.map((r) => [r.id, r.score]));
       results.sort((a, b) => (score.get(a.id) ?? 99) - (score.get(b.id) ?? 99));
       results = results.slice(0, 40);
-      const rival = ranked.find((r) => r.name !== ranked[0]?.name);
-      const next = ranked[1];
-      if (ranked[0] && ((ranked[0].score <= 26 && (!rival || rival.score - ranked[0].score >= 5)) || (ranked[0].score <= 36 && (!next || next.score - ranked[0].score >= 10)))) lookalike = ranked[0].id;
+      lookalike = confident(ranked)?.id || null;
       rankBy = null; // the picture ranks better than the text
     }
     if (!results.length) {

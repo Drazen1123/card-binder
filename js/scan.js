@@ -13,24 +13,16 @@
 // what stops a misread "11/059" from adding the wrong Charizard.
 
 import * as store from './store.js';
-import { analyzeFrame, cardCrops, guideCrops, sleeveCrops, sleeveBoxes, cropCard, sigDiff, MESSAGES } from './vision.js';
-import { drawRegion } from './fingerprint.js';
-import { fingerprint, rank, withFingerprints } from './fingerprint.js';
+import { analyzeFrame, scanCrops, sleeveBoxes, cropCard, sigDiff, MESSAGES } from './vision.js';
+import { drawRegion, fingerprint, rank, confident, withFingerprints } from './fingerprint.js';
 import { readCard, warmUp } from './ocr.js';
 import { findCandidates, getCard, getEurUsd, toUSD, CONDITIONS, FINISH_LABELS, finishOf, itemFinish, UNSORTED } from './pricing.js';
 import { getSet, getChecklist, wantedFinishes, rememberSet, recentSets } from './sets.js';
 import { toJpeg, drawScaled } from './image.js';
 import { $, $$, esc, money, uid, toast } from './util.js';
 
-// Distances from fingerprint.distance. Same card through a phone camera scores ~5-30,
-// different cards ~25+. Two ways to be accepted (tested on simulated frames: no false
-// accepts when the true card wasn't among the candidates):
-//   - a close match (ACCEPT) that beats every differently-named card by MARGIN, or
-//   - a decent match (ACCEPT_LOOSE) that beats *every* other candidate by MARGIN_LOOSE.
-const ACCEPT = 26;
-const MARGIN = 5;
-const ACCEPT_LOOSE = 36;
-const MARGIN_LOOSE = 10;
+// When a match is sure enough: fingerprint.confident (calibrated on photos of cards in a
+// binder, toploader and sleeve). It must also win on two frames in a row.
 const SAVE_DELAY = 4500; // ms a card stays undoable before it is committed
 const COND_KEY = 'binder.scanCondition';
 // sigDiff above this (mean brightness change per block of the guide area, 0-255) means the
@@ -68,7 +60,7 @@ export function renderScan(el, colId) {
         <div class="scan-count" id="count" aria-live="polite"></div>
       </div>
       <div class="scan-status" id="status" role="status" aria-live="polite">Starting camera…</div>
-      <div class="scan-tip" id="tip">Hold the phone about 20 cm (8 in) above the card</div>
+      <div class="scan-tip" id="tip">Hold the phone straight above the card, about 20 cm (8 in) away</div>
       <div class="scan-result" id="result" hidden></div>
       <div class="scan-bottom">
         <div class="seg-control scan-cond" role="radiogroup" aria-label="Condition for scanned cards">
@@ -164,21 +156,6 @@ export function renderScan(el, colId) {
     ocrPool.clear();
   }
 
-  // ---------------------------------------------------------------- deciding
-
-  function decide(ranked) {
-    const best = ranked[0];
-    if (!best) return null;
-    // The runner-up that is a *different* card name. Reprints with identical art (Base Set
-    // vs Base Set 2) can't always be told apart by picture; there we take the best and
-    // offer the others under "Not this card?".
-    const rival = ranked.find((r) => r.name !== best.name);
-    if (best.score <= ACCEPT && !(rival && rival.score - best.score < MARGIN)) return best;
-    const next = ranked.find((r) => r.id !== best.id);
-    if (best.score <= ACCEPT_LOOSE && (!next || next.score - best.score >= MARGIN_LOOSE)) return best;
-    return null;
-  }
-
   // ---------------------------------------------------------------- frame loop
 
   let streak = { id: null, n: 0 };
@@ -221,18 +198,21 @@ export function renderScan(el, colId) {
     let crops = [], ranked = [], best = null;
     if (a.status !== 'dark' && pool.size) {
       const refs = [...pool.values()];
-      crops = a.found === 'edges' ? cardCrops(video, a.box) : guideCrops(video, a.guideBox);
+      crops = scanCrops(video, a, 1);
       let fps = crops.map(fingerprint);
       ranked = rank(fps, refs);
-      // An outline that doesn't match anything may be a sleeve or toploader (the card is inside
-      // it), or the wrong lines (a grey card on a grey table): try those places too.
-      if (a.found === 'edges' && !(ranked[0]?.score <= ACCEPT)) {
-        const more = [...sleeveCrops(video, a.box), ...guideCrops(video, a.guideBox)];
-        crops = crops.concat(more);
-        fps = fps.concat(more.map(fingerprint));
-        ranked = rank(fps, refs);
+      best = confident(ranked);
+      // No sure match: the card may be inside a sleeve or toploader, or the outline nearest
+      // the guide may be the wrong one (in a binder: the pocket, a neighbour's edge).
+      if (!best) {
+        const more = scanCrops(video, a, 2);
+        if (more.length) {
+          crops = crops.concat(more);
+          fps = fps.concat(more.map(fingerprint));
+          ranked = rank(fps, refs);
+          best = confident(ranked);
+        }
       }
-      best = decide(ranked);
       last.ranked = ranked.slice(0, 5).map((r) => ({ id: r.id, name: r.name, score: +r.score.toFixed(1) }));
     }
 
@@ -289,8 +269,11 @@ export function renderScan(el, colId) {
     const maxTries = a.found === 'edges' ? 3 : 2;
     if (readable && ocr.tries < maxTries && Date.now() - ocr.last > 800 && (a.found === 'guide' || Date.now() - okSince > 300)) {
       ocr.sig = a.sig;
-      // every other try reads where the card would sit in a toploader, in case it's in one
-      runOcr(ocr.tries % 2 === 1 && a.found === 'edges' ? sleeveBoxes(a.box)[1] : a.box);
+      // Every other try reads where the card would sit in a toploader, in case it's in one.
+      // An outline shaped like a toploader is one: then read where the card sits in it.
+      const inside = a.found === 'edges' ? sleeveBoxes(a.box) : null;
+      const box = !inside ? a.box : a.box.kind === 'toploader' ? inside[ocr.tries % 2 ? 1 : 0] : ocr.tries % 2 ? inside[1] : a.box;
+      runOcr(box);
       return say('Reading the card…');
     }
     if (ocr.tries >= maxTries && readable) return say('Can’t identify this card. Line it up with the corners, or search by name below.', 'warn');

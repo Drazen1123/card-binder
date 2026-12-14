@@ -14,6 +14,9 @@
 import { makeCanvas, drawRegion } from './fingerprint.js';
 
 export const CARD_RATIO = 63 / 88;
+const TOPLOADER_RATIO = 76 / 102; // a standard 3 x 4 in toploader, outside
+const TOPLOADER_CARD = 88 / 102; // the card's height as a share of the toploader's
+const MAX_BOXES = 4; // outlines handed to the matcher, nearest the guide's size first
 const PAD = 0.3; // analyse the guide plus 30% on each side, so a card held a bit big is still found
 
 export const MESSAGES = {
@@ -89,25 +92,40 @@ function edgeCandidates(grad, W, H, from, to, a0, a1, vertical, p) {
       if (c > e.cov) Object.assign(e, { cov: c, slope: e.slope + ds });
     }
   }
-  return peaks.sort((a, b) => b.cov - a.cov).slice(0, 24);
+  // One line per edge: a peak within 3 px of a stronger one is the same edge (or the two
+  // sides of one plastic wall), and would only multiply the rectangles to check.
+  const kept = [];
+  for (const e of peaks.sort((a, b) => b.cov - a.cov)) {
+    if (!kept.some((k) => Math.abs(k.pos - e.pos) <= 3)) kept.push(e);
+    if (kept.length === 12) break;
+  }
+  return kept;
 }
 
-/** The four lines that best form a card, or null. kx/ky convert analysis px to source px. */
+/** Every set of four lines that could be a card or a toploader. kx/ky: analysis px to source px. */
 function findBox(gxA, gyA, W, H, kx, ky, p) {
   // Coarse search in the middle of the other axis, which a card in the guide always spans.
   const Ls = edgeCandidates(gxA, W, H, 2, Math.round(W * 0.42), H * 0.3, H * 0.7, true, p);
   const Rs = edgeCandidates(gxA, W, H, Math.round(W * 0.58), W - 2, H * 0.3, H * 0.7, true, p);
   const Ts = edgeCandidates(gyA, W, H, 2, Math.round(H * 0.42), W * 0.3, W * 0.7, false, p);
   const Bs = edgeCandidates(gyA, W, H, Math.round(H * 0.58), H - 2, W * 0.3, W * 0.7, false, p);
-  if (!Ls.length || !Rs.length || !Ts.length || !Bs.length) return null;
+  if (!Ls.length || !Rs.length || !Ts.length || !Bs.length) return [];
 
   // An edge of the card runs from corner to corner: check (nearly) its whole length, so two
   // lines that merely have the right distance apart (a line in the artwork plus a line on
   // the table) don't pass for the top and bottom. Inset 8%: on a card tilted ~10 degrees each
   // edge ends ~6% short of the box line at one end.
+  // The same side is checked between the same two other lines for many combinations: once.
+  const spans = new Map();
   const span = (grad, e, a0, a1, vertical) => {
-    const len = a1 - a0;
-    return coverage(grad, W, H, e.pos, e.slope, a0 + len * 0.08, a1 - len * 0.08, vertical, p.gradT);
+    const key = `${vertical ? 'v' : 'h'}${e.pos},${e.slope},${a0},${a1}`;
+    let v = spans.get(key);
+    if (v === undefined) {
+      const len = a1 - a0;
+      v = coverage(grad, W, H, e.pos, e.slope, a0 + len * 0.08, a1 - len * 0.08, vertical, p.gradT);
+      spans.set(key, v);
+    }
+    return v;
   };
   // How far a side keeps going past a corner (px along the line), tolerating 1-2 px gaps.
   // A card's side stops at its corners; a side that runs on is a line *in* the card or on the
@@ -132,22 +150,49 @@ function findBox(gxA, gyA, W, H, kx, ky, p) {
     return runPast(L, meet(L, T), -1) > maxV || runPast(L, meet(L, B), 1) > maxV || runPast(R, meet(R, T), -1) > maxV || runPast(R, meet(R, B), 1) > maxV;
   };
 
-  let best = null;
+  // Every rectangle that could be a card, or a toploader around one (76 x 102 mm, a bit
+  // squarer than a card). In a binder there are several nested ones: the pocket, the
+  // toploader, the card. The biggest is usually the pocket or the gap between neighbours,
+  // so all of them are kept and the picture matcher decides which holds the card.
+  const found = [];
+  Bs.sort((a, b) => a.pos - b.pos);
   for (const L of Ls) for (const R of Rs) {
     const bw = R.pos - L.pos;
-    const hPred = (bw * kx) / CARD_RATIO / ky; // the height a card this wide must have
-    if (hPred < 40) continue;
+    const hCard = (bw * kx) / CARD_RATIO / ky; // the height a card this wide must have
+    if (hCard < 40) continue;
+    const hTop = (bw * kx) / TOPLOADER_RATIO / ky;
+    const lo = hTop * (1 - p.tol), hi = hCard * (1 + p.tol);
     for (const T of Ts) for (const B of Bs) {
       const bh = B.pos - T.pos;
-      if (Math.abs(bh - hPred) > hPred * p.tol) continue;
-      const area = bw * bh;
-      if (best && area < best.area * 0.97) continue;
-      const full = Math.min(span(gxA, L, T.pos, B.pos, true), span(gxA, R, T.pos, B.pos, true), span(gyA, T, L.pos, R.pos, false), span(gyA, B, L.pos, R.pos, false));
+      if (bh < lo) continue;
+      if (bh > hi) break; // sorted: the rest are further still
+      const kind = Math.abs(bh - hCard) <= hCard * p.tol ? 'card' : Math.abs(bh - hTop) <= hTop * p.tol ? 'toploader' : null;
+      if (!kind) continue;
+      // each side must run (nearly) its whole length; stop at the first that doesn't
+      let full = span(gxA, L, T.pos, B.pos, true);
+      if (full < p.full) continue;
+      full = Math.min(full, span(gxA, R, T.pos, B.pos, true));
+      if (full < p.full) continue;
+      full = Math.min(full, span(gyA, T, L.pos, R.pos, false));
+      if (full < p.full) continue;
+      full = Math.min(full, span(gyA, B, L.pos, R.pos, false));
       if (full < p.full || (p.over && overrun(L, R, T, B))) continue;
-      if (!best || area > best.area * 1.03 || full > best.full) best = { L, R, T, B, area, full };
+      found.push({ L, R, T, B, area: bw * bh, full, kind });
     }
   }
-  return best;
+  return found;
+}
+
+/** One per rectangle (sides within ~2% of the frame are the same), clearest edges kept. */
+function distinct(list, W) {
+  const q = Math.max(4, W * 0.025);
+  const byKey = new Map();
+  for (const f of list) {
+    const key = [f.L.pos, f.R.pos, f.T.pos, f.B.pos].map((v) => Math.round(v / q)).join();
+    const o = byKey.get(key);
+    if (!o || f.full > o.full) byKey.set(key, f);
+  }
+  return [...byKey.values()];
 }
 
 /** Brightness, blown-out share and sharpness inside a box (analysis px). */
@@ -221,12 +266,24 @@ export function analyzeFrame(src, guide) {
     }
   }
 
-  let best = findBox(gxA, gyA, W, H, kx, ky, STRICT);
-  let pass = 'strict';
-  if (!best) {
-    best = findBox(gxA, gyA, W, H, kx, ky, RELAXED);
-    pass = 'relaxed';
-  }
+  // Both passes: in a binder the strict one tends to find only the pocket, while the
+  // toploader's and card's own edges, behind plastic, are faint.
+  const strict = findBox(gxA, gyA, W, H, kx, ky, STRICT);
+  strict.forEach((f) => (f.full += 1)); // the same rectangle found by both: count it as strict
+  const all = distinct(strict.concat(findBox(gxA, gyA, W, H, kx, ky, RELAXED)), W);
+  all.forEach((f) => f.full > 1 && ((f.full -= 1), (f.strict = true)));
+  // The one meant is the one framed in the guide: its card about the guide's size, centred
+  // on it, with clear edges. Any rectangle of lines the right distance apart qualifies, so
+  // size alone would often pick two neighbours' edges.
+  const cardH = (f) => (f.B.pos - f.T.pos) * (f.kind === 'toploader' ? TOPLOADER_CARD : 1);
+  const off = (f) =>
+    Math.abs(cardH(f) - guideH) / guideH +
+    (Math.abs((f.L.pos + f.R.pos) / 2 - W / 2) + Math.abs((f.T.pos + f.B.pos) / 2 - H / 2)) / guideH +
+    (1 - f.full) * 0.5;
+  all.sort((a, b) => off(a) - off(b));
+  all.length = Math.min(all.length, MAX_BOXES);
+  const best = all[0];
+  const pass = !best ? 'none' : best.strict ? 'strict' : 'relaxed';
 
   if (!best) {
     // Outline not found: assume the card is where the guide is and let the matcher try.
@@ -235,7 +292,7 @@ export function analyzeFrame(src, guide) {
     // contrast) is in the guide: a plain table has no fine detail and isn't 'blurry'.
     const q = quality(metrics);
     const status = q === 'dark' || (q && metrics.contrast > 35) ? q : 'nocard';
-    return { status, found: 'guide', pass: 'none', box: guideBox, guideBox, metrics, sig };
+    return { status, found: 'guide', pass: 'none', box: guideBox, boxes: [], guideBox, metrics, sig };
   }
 
   // Tilt, from the four edges' slopes (in source pixels). x = pos + s*y on the sides,
@@ -243,15 +300,16 @@ export function analyzeFrame(src, guide) {
   const toBox = (q) => {
     const a = toSrc(q.L.pos, q.T.pos), b = toSrc(q.R.pos, q.B.pos);
     const angle = ((Math.atan((-q.L.slope * kx) / ky) + Math.atan((-q.R.slope * kx) / ky) + Math.atan((q.T.slope * ky) / kx) + Math.atan((q.B.slope * ky) / kx)) / 4) * (180 / Math.PI);
-    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, angle };
+    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, angle, kind: q.kind };
   };
   const box = toBox(best);
+  const boxes = all.map(toBox); // box first
 
-  // In a sleeve or toploader this is usually the plastic's outline; sleeveCrops covers that.
+  // In a sleeve or toploader this may be the plastic's outline; sleeveCrops covers that.
   const left = best.L.pos, right = best.R.pos, top = best.T.pos, bottom = best.B.pos;
   const metrics = measure(g, W, left, top, right, bottom);
-  const out = { found: 'edges', pass, box, guideBox, metrics, sig };
-  const bh = bottom - top;
+  const out = { found: 'edges', pass, box, boxes, guideBox, metrics, sig };
+  const bh = cardH(best);
 
   const q = quality(metrics);
   if (q) return { ...out, status: q === 'blur' && bh > guideH * 1.05 ? 'blurClose' : q };
@@ -371,6 +429,31 @@ export function sleeveBoxes(box) {
 }
 
 export const sleeveCrops = (src, box) => sleeveBoxes(box).flatMap((b) => cardCrops(src, b, CROP_W, [b.angle]));
+
+/**
+ * Where the card may be, as straightened crops for the matcher, from analyzeFrame's result.
+ * Two rounds, so a bare card on a table costs little:
+ *   1 - the outline nearest the guide, read as the card itself (or, for a toploader's
+ *       outline, the card inside it)
+ *   2 - everything else: the card inside each outline (sleeve, toploader), the other outlines
+ *       (in a binder: pocket, toploader, card), and sizes and positions around the guide
+ */
+export function scanCrops(src, a, round = 1) {
+  const boxes = a.found === 'edges' ? a.boxes : [];
+  if (round === 1) {
+    const b = boxes[0];
+    if (!b) return guideCrops(src, a.guideBox);
+    return b.kind === 'toploader' ? sleeveBoxes(b).slice(0, 3).flatMap((s) => cardCrops(src, s, CROP_W, [s.angle, s.angle - 2, s.angle + 2])) : cardCrops(src, b);
+  }
+  if (!boxes.length) return [];
+  const out = boxes[0].kind === 'toploader' ? [] : sleeveCrops(src, boxes[0]);
+  for (const b of boxes.slice(1)) {
+    const near = [b.angle ?? 0, (b.angle ?? 0) - 3, (b.angle ?? 0) + 3];
+    if (b.kind === 'toploader') out.push(...sleeveBoxes(b).slice(0, 3).flatMap((s) => cardCrops(src, s, CROP_W, [s.angle])));
+    else out.push(...cardCrops(src, b, CROP_W, near), ...sleeveCrops(src, b));
+  }
+  return out.concat(guideCrops(src, a.guideBox));
+}
 
 /** One straightened crop at a known angle, at good resolution (for OCR and the saved photo). */
 export function cropCard(src, box, width = 900, angle = 0) {
