@@ -98,6 +98,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:18:49.968Z"
+  },
+  {
+   "id": "82a47abc068c",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-001",
+   "name": "Snivy",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "001",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/001/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.23,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:18:50.400Z"
   }
  ],
  "collections": [
