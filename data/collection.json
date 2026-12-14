@@ -2097,6 +2097,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:43:03.793Z"
+  },
+  {
+   "id": "2ccb5107df5c",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-035",
+   "name": "Munna",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "035",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/035/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.2,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:43:04.222Z"
   }
  ],
  "collections": [
