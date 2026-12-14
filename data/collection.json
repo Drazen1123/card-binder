@@ -40,6 +40,26 @@
    "addedAt": "2026-12-14T18:46:32.932Z",
    "photo": "photos/fb381baf12cb.jpg",
    "thumb": "photos/fb381baf12cb.thumb.jpg"
+  },
+  {
+   "id": "214d0e1f627b",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "bwp-BW37",
+   "name": "Kyurem-EX",
+   "setId": "bwp",
+   "setName": "BW Black Star Promos",
+   "number": "BW37",
+   "image": "https://assets.tcgdex.net/en/bw/bwp/BW37/low.webp",
+   "variant": "unknown",
+   "variantLabel": "Unknown",
+   "finish": "normal",
+   "marketPrice": 0,
+   "condition": "NM",
+   "qty": 1,
+   "addedAt": "2026-12-14T19:15:25.508Z",
+   "photo": "photos/214d0e1f627b.jpg",
+   "thumb": "photos/214d0e1f627b.thumb.jpg"
   }
  ],
  "collections": []
