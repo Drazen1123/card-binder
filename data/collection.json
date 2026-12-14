@@ -4099,6 +4099,27 @@
    "addedAt": "2026-12-14T20:19:53.242Z",
    "photo": "photos/3f843e78f653.jpg",
    "thumb": "photos/3f843e78f653.thumb.jpg"
+  },
+  {
+   "id": "a8f8b7f38496",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-104",
+   "name": "Heatmor",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "104",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/104/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 6.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:19:58.368Z",
+   "photo": "photos/a8f8b7f38496.jpg",
+   "thumb": "photos/a8f8b7f38496.thumb.jpg"
   }
  ],
  "collections": [
