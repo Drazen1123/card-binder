@@ -3427,6 +3427,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:52:17.219Z"
+  },
+  {
+   "id": "937eaef0d76f",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-072",
+   "name": "Tranquill",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "072",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/072/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.19,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:52:34.684Z"
   }
  ],
  "collections": [
