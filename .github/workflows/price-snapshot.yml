@@ -1,0 +1,47 @@
+name: Daily price snapshot
+
+on:
+  schedule:
+    # 07:17 UTC daily. TCGdex refreshes its TCGplayer/Cardmarket prices overnight (UTC),
+    # and an off-the-hour minute avoids GitHub's top-of-the-hour scheduling backlog.
+    - cron: '17 7 * * *'
+  workflow_dispatch: # "Run workflow" button, and the app's "Update prices now"
+
+permissions:
+  contents: write # commit prices.json / history.json with the built-in token, no secrets to manage
+
+concurrency:
+  group: price-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch prices and record today's snapshot
+        run: node scripts/snapshot.mjs
+        env:
+          # Optional: only used for cards matched via pokemontcg.io (raises its rate limit).
+          POKEMONTCG_API_KEY: ${{ secrets.POKEMONTCG_API_KEY }}
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices.json data/history.json assets/card-names.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Price snapshot $(date -u +%F)"
+          # The app may have committed a new card meanwhile. It only touches collection.json
+          # and photos, so rebasing onto it is always clean.
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
