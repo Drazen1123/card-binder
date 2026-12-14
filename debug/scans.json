@@ -1,0 +1,76 @@
+[
+ {
+  "at": "2026-12-14T19:14:38.571Z",
+  "image": "debug/scan-2026-12-14T19-14-36-395Z.jpg",
+  "video": [
+   2160,
+   3840
+  ],
+  "savedScale": 0.5,
+  "screen": [
+   390,
+   797,
+   3
+  ],
+  "guide": {
+   "x": 610.2383939774153,
+   "y": 1033.5006028466123,
+   "w": 939.5232120451694,
+   "h": 1312.3212045169385
+  },
+  "analysis": {
+   "status": "center",
+   "found": "edges",
+   "pass": "strict",
+   "box": {
+    "x": 555.6149514166497,
+    "y": 1147.2351072380802,
+    "w": 745.7920690963205,
+    "h": 1067.3545796737767,
+    "angle": 2.1317985670192146
+   },
+   "metrics": {
+    "mean": 138,
+    "contrast": 27,
+    "glare": 0,
+    "sharp": 1159
+   }
+  },
+  "top": [
+   {
+    "id": "30th-109",
+    "name": "Salamence ex",
+    "score": 45.1
+   },
+   {
+    "id": "swsh3-187",
+    "name": "Piers",
+    "score": 45.3
+   },
+   {
+    "id": "swsh3-162",
+    "name": "Glimwood Tangle",
+    "score": 45.4
+   },
+   {
+    "id": "swsh3-167",
+    "name": "Rare Fossil",
+    "score": 47.8
+   },
+   {
+    "id": "swsh3-179",
+    "name": "Centiskorch V",
+    "score": 48.2
+   }
+  ],
+  "pool": 365,
+  "master": null,
+  "ocr": {
+   "name": "",
+   "number": "",
+   "total": ""
+  },
+  "status": "Center the card in the frame",
+  "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+ }
+]
