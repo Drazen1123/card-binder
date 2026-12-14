@@ -2021,6 +2021,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:50.808Z"
+  },
+  {
+   "id": "a9175dafa098",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-033",
+   "name": "Thundurus",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "033",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/033/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.17,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:42:01.231Z"
   }
  ],
  "collections": [
