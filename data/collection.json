@@ -3579,6 +3579,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:53:10.156Z"
+  },
+  {
+   "id": "d12595ec2b2c",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-076",
+   "name": "Cinccino",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "076",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/076/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:53:22.467Z"
   }
  ],
  "collections": [
