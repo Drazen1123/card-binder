@@ -22,26 +22,6 @@
    "thumb": "photos/5e8ecd45036f.thumb.jpg"
   },
   {
-   "id": "fb381baf12cb",
-   "type": "raw",
-   "source": "tcgdex",
-   "cardId": "swsh3-201",
-   "name": "Capture Energy",
-   "setId": "swsh3",
-   "setName": "Darkness Ablaze",
-   "number": "201",
-   "image": "https://assets.tcgdex.net/en/swsh/swsh3/201/low.webp",
-   "variant": "holofoil",
-   "variantLabel": "Holofoil",
-   "finish": "holo",
-   "marketPrice": 3.04,
-   "condition": "NM",
-   "qty": 1,
-   "addedAt": "2026-12-14T18:46:32.932Z",
-   "photo": "photos/fb381baf12cb.jpg",
-   "thumb": "photos/fb381baf12cb.thumb.jpg"
-  },
-  {
    "id": "4b85a9e7f33a",
    "type": "raw",
    "source": "tcgdex",
