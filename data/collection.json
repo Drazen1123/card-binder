@@ -195,6 +195,27 @@
    "addedAt": "2026-12-14T19:21:21.697Z",
    "photo": "photos/014c9621280e.jpg",
    "thumb": "photos/014c9621280e.thumb.jpg"
+  },
+  {
+   "id": "aacb2fb3c705",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-091",
+   "name": "Petilil",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "091",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/091/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 14.9,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:21:27.841Z",
+   "photo": "photos/aacb2fb3c705.jpg",
+   "thumb": "photos/aacb2fb3c705.thumb.jpg"
   }
  ],
  "collections": [
