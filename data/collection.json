@@ -2401,6 +2401,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:44:51.523Z"
+  },
+  {
+   "id": "c1a73c7985ae",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-042",
+   "name": "Golett",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "042",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/042/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.11,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:44:51.191Z"
   }
  ],
  "collections": [
