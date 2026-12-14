@@ -47,6 +47,44 @@ export function scene(card, o = {}) {
       ctx.drawImage(card, 0, i * sh, card.naturalWidth, sh + 0.5, (-w * k) / 2, -h / 2 + f * h, w * k, h / strips + 0.6);
     }
   } else ctx.drawImage(card, -w / 2, -h / 2, w, h);
+  if (o.sleeve) {
+    // plastic over the card: a penny sleeve (barely bigger) or a toploader (3x4 in, thick
+    // clear walls, the card resting at the bottom). Haze, bright plastic edges, reflections.
+    ctx.filter = 'none';
+    const k = h / 88; // px per mm
+    const r = o.sleeve === 'toploader'
+      ? { x0: -w / 2 - 6.5 * k, x1: w / 2 + 6.5 * k, y0: -h / 2 - 12 * k, y1: h / 2 + 2 * k, wall: 2.2 * k }
+      : { x0: -w / 2 - 1.5 * k, x1: w / 2 + 1.5 * k, y0: -h / 2 - 1.5 * k, y1: h / 2 + 3 * k, wall: 0.4 * k };
+    const rw = r.x1 - r.x0, rh = r.y1 - r.y0;
+    ctx.fillStyle = `rgba(255,255,255,${o.haze ?? (o.sleeve === 'toploader' ? 0.12 : 0.07)})`;
+    ctx.fillRect(r.x0, r.y0, rw, rh);
+    ctx.strokeStyle = 'rgba(225,232,240,0.55)';
+    ctx.lineWidth = r.wall;
+    ctx.strokeRect(r.x0 + r.wall / 2, r.y0 + r.wall / 2, rw - r.wall, rh - r.wall);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = Math.max(1, 0.35 * k);
+    ctx.strokeRect(r.x0, r.y0, rw, rh);
+    if (o.sleeve === 'toploader') ctx.strokeRect(r.x0 + r.wall, r.y0 + r.wall, rw - 2 * r.wall, rh - 2 * r.wall);
+    // reflections: soft diagonal bands of the room light
+    const bands = o.streaks ?? 2;
+    for (let i = 0; i < bands; i++) {
+      const cx = r.x0 + rw * pick(0.15, 0.85), cy = r.y0 + rh * pick(0.15, 0.85), bw = rw * pick(0.06, 0.18);
+      const ang = pick(-0.9, -0.5);
+      const gx = Math.cos(ang) * bw, gy = Math.sin(ang) * bw;
+      const grad = ctx.createLinearGradient(cx - gx, cy - gy, cx + gx, cy + gy);
+      const a = o.shine ?? pick(0.18, 0.4);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, `rgba(255,255,255,${a})`);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(r.x0, r.y0, rw, rh);
+      ctx.clip();
+      ctx.fillStyle = grad;
+      ctx.fillRect(r.x0, r.y0, rw, rh);
+      ctx.restore();
+    }
+  }
   if (o.finger) {
     // a thumb over the bottom-left edge
     ctx.filter = 'blur(3px)';
