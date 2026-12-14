@@ -2933,6 +2933,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:48:30.883Z"
+  },
+  {
+   "id": "4c538cab8cce",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-058",
+   "name": "Krokorok",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "058",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/058/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.19,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:48:30.532Z"
   }
  ],
  "collections": [
