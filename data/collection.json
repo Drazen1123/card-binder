@@ -426,6 +426,27 @@
    "addedAt": "2026-12-14T19:21:57.519Z",
    "photo": "photos/661e4a41e6a5.jpg",
    "thumb": "photos/661e4a41e6a5.thumb.jpg"
+  },
+  {
+   "id": "bede3f291283",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-119",
+   "name": "Duosion",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "119",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/119/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 10.42,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:01.592Z",
+   "photo": "photos/bede3f291283.jpg",
+   "thumb": "photos/bede3f291283.thumb.jpg"
   }
  ],
  "collections": [
