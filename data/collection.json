@@ -1660,6 +1660,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:39:36.481Z"
+  },
+  {
+   "id": "c87e25f202b3",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-022",
+   "name": "Tirtouga",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "022",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/022/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.21,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:48.703Z"
   }
  ],
  "collections": [
