@@ -7,7 +7,7 @@
 //    ~5 MB OCR download should happen once, not on every scan.
 //  - GitHub API and price APIs: never cached here (always need fresh answers).
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `binder-shell-${VERSION}`;
 const RUNTIME = `binder-runtime-${VERSION}`;
 const SHELL_FILES = [
@@ -17,6 +17,10 @@ const SHELL_FILES = [
   'css/app.css',
   'js/app.js',
   'js/add.js',
+  'js/scan.js',
+  'js/vision.js',
+  'js/fingerprint.js',
+  'js/sets.js',
   'js/charts.js',
   'js/github.js',
   'js/image.js',
@@ -30,7 +34,8 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never mixes in old files.
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

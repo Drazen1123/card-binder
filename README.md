@@ -1,11 +1,19 @@
 # Card Binder
 
-A Pokémon card collection tracker that installs on an iPhone home screen. You photograph a card; the
-app reads its name and number, finds it, and prices it. A GitHub Action re-prices everything daily,
-so you can watch the collection's value over time.
+A Pokémon card collection tracker that installs on an iPhone home screen. Hold your phone over a card and
+it is recognised and added on its own, no photo button. A GitHub Action re-prices everything daily, so you
+can watch the collection's value over time.
 
-- **Raw cards:** photo → on-device OCR (name + `4/102`) → match in TCGdex (pokemontcg.io as fallback) →
-  you confirm the card, variant and condition (NM/LP/MP/HP/DMG). Value = TCGplayer market price × condition multiplier.
+- **Scanner:** live camera. When a card is recognised it's added with its photo and price, and the scanner
+  waits for the next card. Until then it says what's wrong: *Move closer*, *Glare — tilt the card*,
+  *Blurry — hold still*, *Too dark*, *Center the card*.
+- **Raw cards:** recognised by comparing the card's **picture** with the official card images, with OCR of the
+  name and number only narrowing the search. Value = TCGplayer market price × condition (NM/LP/MP/HP/DMG).
+- **Collections:** group cards however you like (binder, trade pile, PC…). Their value counts toward the main
+  portfolio unless you tick **Leave out of main portfolio**.
+- **Master sets:** pick a set and the collection becomes a checklist of every card *and* variant (normal, holo,
+  reverse holo, 1st Edition). Scanning inside it only matches that set's cards; it shows what's missing and what
+  completing it would cost, and can copy the missing list.
 - **PSA graded:** scan or type the cert number, pick the grade, and enter your own price.
 - **Sealed:** search the set, pick the product type (booster box, ETB…), set the quantity, and enter your own price per unit.
 - **Charts:** total value over time (30D/90D/1Y/All), value by type, and a price history for each item. Each chart has a table view.
@@ -34,10 +42,23 @@ so you can watch the collection's value over time.
 Optional: add a repository secret `POKEMONTCG_API_KEY` (free at pokemontcg.io) to raise that API's rate limit.
 The app only uses that API as a fallback.
 
-### Tips for good scans
-Lay the card flat, fill the frame with it, and avoid glare on the name and on the number in the bottom corner.
-OCR only **prefills** the search. You always pick the right card from the results, and you can fix the name or
-number fields and tap *Find* again.
+### Scanning
+*Add → Scan cards* (or *Scan cards* inside a collection). Safari asks for the camera once. Hold the card inside
+the frame on a plain, darker surface with even light; the frame turns green and the card is added. Take it out of
+the frame and hold up the next one. Pick the condition at the bottom before you start; it applies to each card added.
+
+After each card you get a strip for 5 seconds before it's saved: tap the right **variant** (normal / holo /
+reverse), **Not this card?** for the next-best matches, or **Undo**. Saves are batched, so a run of cards costs
+one commit every few seconds, not one each. If a card won't scan (sleeves, heavy glare, damaged), *Can't scan it?*
+opens the photo and search screen.
+
+**The first scan of a set is slower.** The scanner reads the card with OCR to find the candidates, then compares
+pictures. While it does that, it downloads small images of that whole set in the background, so later cards from the
+same set are matched in under a second with no OCR. In a master set this happens when you open the scanner.
+
+**Variants can't be seen by the camera.** Holo and reverse holo look nearly alike on a phone camera, so the scanner
+picks the variant: in a master set, the next one you're missing (scan the same card twice and you get the normal,
+then the reverse holo); otherwise the most common one. It's one tap to change on the strip.
 
 ---
 
@@ -57,15 +78,17 @@ number fields and tap *Find* again.
 
 | File | Written by | What's in it |
 |---|---|---|
-| `data/collection.json` | the app | every item: card id, variant, condition, qty, manual prices, photo paths |
-| `data/photos/<id>.jpg`, `.thumb.jpg` | the app | your photo, 1600 px (~250 KB) + 480 px thumbnail (~40 KB) |
+| `data/collection.json` | the app | every item (card id, variant, condition, qty, prices, photo, collection) and the collections |
+| `data/photos/<id>.jpg`, `.thumb.jpg` | the app | your photo (1600 px; 900 px straightened crop from the scanner) + thumbnail |
 | `data/prices.json` | the Action | latest USD price per card and variant |
-| `data/history.json` | the Action | one snapshot per day: total, total per type, value per item |
+| `data/history.json` | the Action | one snapshot per day: total, per type, per collection, value per item |
 | `assets/card-names.json` | the Action | the ~4,600 English card names, used to clean up OCR |
 
 Code: `js/pricing.js` (search, prices, valuation, shared by the app **and** the Action), `js/github.js` (repo as
 database), `js/store.js` (state), `js/ocr.js`, `js/image.js`, `js/charts.js`, `js/app.js` + `js/add.js` (screens),
-`sw.js` (offline), `scripts/snapshot.mjs` + `.github/workflows/price-snapshot.yml` (daily job).
+`js/scan.js` (live scanner), `js/vision.js` (card finding + quality hints), `js/fingerprint.js` (picture matching),
+`js/sets.js` (master-set checklists), `sw.js` (offline), `scripts/snapshot.mjs` + `.github/workflows/price-snapshot.yml`
+(daily job). `dev/` holds test helpers (simulated camera scenes, an in-memory GitHub); the app doesn't load them.
 
 ---
 
@@ -73,7 +96,7 @@ database), `js/store.js` (state), `js/ocr.js`, `js/image.js`, `js/charts.js`, `j
 
 **A static PWA with no framework and no build step.** GitHub Pages serves static files, and iOS installs
 any site with a manifest and an apple-touch-icon. Plain ES modules mean no `npm install`, no bundler,
-no build in CI, and nothing to break when a dependency changes. The whole thing is about 2,400 lines you can read.
+no build in CI, and nothing to break when a dependency changes. The whole thing is about 4,200 lines you can read.
 
 **The repo is the database.** You asked for a JSON file in the repo or a free-tier DB. The repo wins
 because the daily price job already runs *inside* the repo. It reads the collection and writes history with
@@ -99,6 +122,30 @@ unreliable, so the app does two things on top of it:
 - It doesn't trust the OCR'd name. It fuzzy-matches every word OCR produced against the real list of card names,
   so "Charmeleen" or "FasdCharizard" still resolve to Charizard. It skips the word after "Evolves from", which
   names the previous stage.
+
+**Recognition is by picture; text only narrows it down.** OCR of stylised card text was the weak point: it got
+names and numbers wrong often enough to pick the wrong card. So the app now compares what the camera sees with
+the official image of each candidate. It straightens the card from its four edges, then fingerprints it: a
+perceptual hash of the artwork, one of the whole card, and a coarse colour grid. The same card through a phone
+camera scores close; a different card, even another print of the same Pokémon, scores far. A match is only
+accepted when it's close *and* clearly ahead of every other candidate, and on two frames in a row. On simulated
+camera frames (tilt up to 11°, blur, textured tables) it made no wrong picks: when unsure it waits or asks you.
+Fingerprints of the reference images are computed on the phone and cached, so each set downloads once.
+
+**Finding the card in the frame without OpenCV.** OpenCV.js is an 8 MB download. Since the on-screen frame says
+roughly where the card is, the app only looks for four long straight edges near the frame (scored by how much of
+the line is a strong edge, at several slopes for tilted cards) and checks they form a card-shaped rectangle. It
+takes ~10 ms per frame. Blur (Laplacian variance), glare (blown-out pixels) and darkness are measured on the same
+small image, and give the hints.
+
+**Master-set checklists come from TCGdex per card.** Which variants a card exists in is only in TCGdex's per-card
+data, so the first open of a master set makes one request per card (~250 for a modern set, a few seconds) and caches
+it for a week. Where TCGdex lists a holo that TCGplayer doesn't sell (common for modern commons), the checklist
+trusts TCGplayer, so you aren't asked to hunt a version that doesn't exist.
+
+**Collections live in `collection.json`, and history records each collection's value.** Each item belongs to at
+most one collection. The daily snapshot stores the total per collection, so ticking or unticking *Leave out of main
+portfolio* re-draws the whole history chart under the new setting, not just today.
 
 **The number matters more than the name.** `4/102` alone narrows ~24,000 cards to two: every set whose printed
 total is 102, then card 4 in each. The name then breaks the tie, and a card that matches number + set total
@@ -172,7 +219,11 @@ To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refre
 
 ## Known limits
 
-- OCR reads English cards. Glare, sleeves and toploaders lower accuracy. Edit the fields and tap *Find* when it misses.
+- Recognition is for English cards with an official image on TCGdex. Very new promos may have none yet: use search.
+- Sleeves and toploaders add glare. The scanner will tell you; tilt the card or take it out.
+- Cards that share identical artwork (some reprints) can't be told apart by picture. The scanner picks the closest
+  print and offers the others under *Not this card?*.
+- Holo vs reverse holo is assumed, not seen (see [Scanning](#scanning)).
 - TCGplayer market prices are for ungraded near-mint copies. Condition multipliers are estimates, not sales data.
 - GitHub may run the cron job late at busy times. On public repos it disables scheduled workflows after 60 days
   without repository activity. Re-enable it in the Actions tab if that happens.
