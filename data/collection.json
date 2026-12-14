@@ -3199,6 +3199,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:50:32.755Z"
+  },
+  {
+   "id": "a9c4193e0679",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-066",
+   "name": "Cobalion",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "066",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/066/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.19,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:50:53.263Z"
   }
  ],
  "collections": [
