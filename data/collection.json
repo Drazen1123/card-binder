@@ -1128,6 +1128,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:36:03.800Z"
+  },
+  {
+   "id": "f49ca021acc6",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-008",
+   "name": "Maractus",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "008",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/008/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.11,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:36:11.755Z"
   }
  ],
  "collections": [
