@@ -2439,6 +2439,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:45:05.380Z"
+  },
+  {
+   "id": "168fb9d5825e",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-043",
+   "name": "Golurk",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "043",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/043/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.24,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:45:12.701Z"
   }
  ],
  "collections": [
