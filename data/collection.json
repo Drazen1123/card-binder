@@ -3313,6 +3313,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:51:21.073Z"
+  },
+  {
+   "id": "f1e880a4f6f0",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-069",
+   "name": "Fraxure",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "069",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/069/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.15,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:51:23.236Z"
   }
  ],
  "collections": [
