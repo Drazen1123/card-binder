@@ -1109,6 +1109,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:35:56.764Z"
+  },
+  {
+   "id": "2e7f4297f33d",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-007",
+   "name": "Lilligant",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "007",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/007/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.15,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:36:03.800Z"
   }
  ],
  "collections": [
