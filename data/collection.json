@@ -1413,6 +1413,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:37:45.206Z"
+  },
+  {
+   "id": "4e09237ac477",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-016",
+   "name": "Volcarona",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "016",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/016/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.27,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:38:07.291Z"
   }
  ],
  "collections": [
