@@ -2002,6 +2002,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:38.938Z"
+  },
+  {
+   "id": "944e0899bfe5",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-032",
+   "name": "Eelektross",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "032",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/032/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.16,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:50.808Z"
   }
  ],
  "collections": [
