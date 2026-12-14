@@ -2629,6 +2629,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:46:38.441Z"
+  },
+  {
+   "id": "98cb84006b87",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-049",
+   "name": "Conkeldurr",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "049",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/049/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.34,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:46:38.983Z"
   }
  ],
  "collections": [
