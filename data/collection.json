@@ -3693,6 +3693,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:53:47.475Z"
+  },
+  {
+   "id": "4633dc2cfd05",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-079",
+   "name": "Air Balloon",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "079",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/079/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.18,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:54:00.327Z"
   }
  ],
  "collections": [
