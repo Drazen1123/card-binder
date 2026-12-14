@@ -1185,6 +1185,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:36:25.383Z"
+  },
+  {
+   "id": "ac445f979a98",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-009",
+   "name": "Karrablast",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "009",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/009/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.21,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:36:25.782Z"
   }
  ],
  "collections": [
