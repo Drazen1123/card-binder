@@ -3332,6 +3332,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:51:23.236Z"
+  },
+  {
+   "id": "e464ee8049f8",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-070",
+   "name": "Haxorus",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "070",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/070/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.28,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:51:56.105Z"
   }
  ],
  "collections": [
