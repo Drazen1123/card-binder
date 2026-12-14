@@ -1014,6 +1014,25 @@
    "addedAt": "2026-12-14T19:23:27.574Z",
    "photo": "photos/cd217938be17.jpg",
    "thumb": "photos/cd217938be17.thumb.jpg"
+  },
+  {
+   "id": "468421dc23e2",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-004",
+   "name": "Pansage",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "004",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/004/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.13,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:35:30.177Z"
   }
  ],
  "collections": [
