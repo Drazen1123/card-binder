@@ -4435,6 +4435,27 @@
    "addedAt": "2026-12-14T20:20:51.424Z",
    "photo": "photos/1c4d4c5462ad.jpg",
    "thumb": "photos/1c4d4c5462ad.thumb.jpg"
+  },
+  {
+   "id": "1a6312a16673",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-148",
+   "name": "Ferroseed",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "148",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/148/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 5.08,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:20:56.528Z",
+   "photo": "photos/1a6312a16673.jpg",
+   "thumb": "photos/1a6312a16673.thumb.jpg"
   }
  ],
  "collections": [
