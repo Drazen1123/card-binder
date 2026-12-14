@@ -3123,6 +3123,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:50:05.871Z"
+  },
+  {
+   "id": "9d8e77deaf82",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-064",
+   "name": "Pawniard",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "064",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/064/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.26,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:50:05.501Z"
   }
  ],
  "collections": [
