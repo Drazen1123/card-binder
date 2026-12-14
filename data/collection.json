@@ -1166,6 +1166,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:36:12.203Z"
+  },
+  {
+   "id": "355db0638667",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-009",
+   "name": "Karrablast",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "009",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/009/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.13,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:36:25.383Z"
   }
  ],
  "collections": [
