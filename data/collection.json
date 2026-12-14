@@ -2800,6 +2800,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:47:51.485Z"
+  },
+  {
+   "id": "9483d1a60b0f",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-055",
+   "name": "Whirlipede",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "055",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/055/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.2,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:47:51.885Z"
   }
  ],
  "collections": [
