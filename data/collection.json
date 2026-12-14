@@ -531,6 +531,27 @@
    "addedAt": "2026-12-14T19:22:22.062Z",
    "photo": "photos/281b8b8e2e8b.jpg",
    "thumb": "photos/281b8b8e2e8b.thumb.jpg"
+  },
+  {
+   "id": "1c0aafc809cb",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-132",
+   "name": "Venipede",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "132",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/132/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 6.56,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:27.136Z",
+   "photo": "photos/1c0aafc809cb.jpg",
+   "thumb": "photos/1c0aafc809cb.thumb.jpg"
   }
  ],
  "collections": [
