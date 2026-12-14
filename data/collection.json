@@ -2724,6 +2724,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:47:16.478Z"
+  },
+  {
+   "id": "1c0c490c3eda",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-053",
+   "name": "Landorus",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "053",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/053/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.15,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:47:28.364Z"
   }
  ],
  "collections": [
