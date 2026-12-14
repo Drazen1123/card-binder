@@ -1603,6 +1603,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:39:10.544Z"
+  },
+  {
+   "id": "6e2509fe0c20",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-020",
+   "name": "Palpitoad",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "020",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/020/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.13,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:30.442Z"
   }
  ],
  "collections": [
