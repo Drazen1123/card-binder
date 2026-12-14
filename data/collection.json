@@ -3883,6 +3883,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:54:50.737Z"
+  },
+  {
+   "id": "719e042b62f3",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-083",
+   "name": "N's Plan",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "083",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/083/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.29,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:54:50.437Z"
   }
  ],
  "collections": [
