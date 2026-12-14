@@ -1,4 +1,26 @@
 {
- "version": 1,
- "items": []
+ "version": 2,
+ "items": [
+  {
+   "id": "5e8ecd45036f",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "30th-024",
+   "name": "Pikachu",
+   "setId": "30th",
+   "setName": "30th Celebration",
+   "number": "024",
+   "image": "https://assets.tcgdex.net/en/me/30th/024/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holofoil",
+   "finish": "holo",
+   "marketPrice": 0.43,
+   "condition": "NM",
+   "qty": 1,
+   "addedAt": "2026-12-14T09:57:55.531Z",
+   "photo": "photos/5e8ecd45036f.jpg",
+   "thumb": "photos/5e8ecd45036f.thumb.jpg"
+  }
+ ],
+ "collections": []
 }
