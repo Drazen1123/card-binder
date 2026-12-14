@@ -3180,6 +3180,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:50:32.226Z"
+  },
+  {
+   "id": "b76b7e05b3f0",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-065",
+   "name": "Bisharp",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "065",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/065/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.42,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:50:32.755Z"
   }
  ],
  "collections": [
