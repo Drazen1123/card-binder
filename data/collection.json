@@ -657,6 +657,27 @@
    "addedAt": "2026-12-14T19:22:42.501Z",
    "photo": "photos/c8af19839068.jpg",
    "thumb": "photos/c8af19839068.thumb.jpg"
+  },
+  {
+   "id": "91a0e9efdaa2",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-140",
+   "name": "Klang",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "140",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/140/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 6.04,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:47.612Z",
+   "photo": "photos/91a0e9efdaa2.jpg",
+   "thumb": "photos/91a0e9efdaa2.thumb.jpg"
   }
  ],
  "collections": [
