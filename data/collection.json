@@ -1527,6 +1527,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:38:30.197Z"
+  },
+  {
+   "id": "aec13386d874",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-018",
+   "name": "Simipour",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "018",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/018/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.42,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:38:44.328Z"
   }
  ],
  "collections": [
