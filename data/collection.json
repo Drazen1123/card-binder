@@ -2116,6 +2116,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:43:04.222Z"
+  },
+  {
+   "id": "45247ec5178e",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-035",
+   "name": "Munna",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "035",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/035/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.28,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:43:04.605Z"
   }
  ],
  "collections": [
