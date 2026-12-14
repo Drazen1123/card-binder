@@ -4016,6 +4016,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:55:40.467Z"
+  },
+  {
+   "id": "ecba05794049",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-086",
+   "name": "Prism Energy",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "086",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/086/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.28,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:55:40.768Z"
   }
  ],
  "collections": [
