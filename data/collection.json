@@ -3408,6 +3408,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:52:16.867Z"
+  },
+  {
+   "id": "a48a32b4bdb1",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-071",
+   "name": "Pidove",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "071",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/071/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.3,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:52:17.219Z"
   }
  ],
  "collections": [
