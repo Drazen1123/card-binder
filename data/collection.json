@@ -741,6 +741,27 @@
    "addedAt": "2026-12-14T19:22:52.768Z",
    "photo": "photos/2bf8341106dd.jpg",
    "thumb": "photos/2bf8341106dd.thumb.jpg"
+  },
+  {
+   "id": "d7d453012195",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-149",
+   "name": "Tranquill",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "149",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/149/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 5.44,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:57.905Z",
+   "photo": "photos/d7d453012195.jpg",
+   "thumb": "photos/d7d453012195.thumb.jpg"
   }
  ],
  "collections": [
