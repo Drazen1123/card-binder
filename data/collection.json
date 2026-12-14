@@ -384,6 +384,27 @@
    "addedAt": "2026-12-14T19:21:49.329Z",
    "photo": "photos/55ad4175cdcb.jpg",
    "thumb": "photos/55ad4175cdcb.thumb.jpg"
+  },
+  {
+   "id": "0550634e3c4d",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-111",
+   "name": "Cryogonal",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "111",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/111/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 6.21,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:21:53.381Z",
+   "photo": "photos/0550634e3c4d.jpg",
+   "thumb": "photos/0550634e3c4d.thumb.jpg"
   }
  ],
  "collections": [
