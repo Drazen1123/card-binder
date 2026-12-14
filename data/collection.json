@@ -2914,6 +2914,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:48:15.262Z"
+  },
+  {
+   "id": "63c8f6aa8d46",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-058",
+   "name": "Krokorok",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "058",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/058/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:48:30.883Z"
   }
  ],
  "collections": [
