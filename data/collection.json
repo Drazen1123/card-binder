@@ -2477,6 +2477,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:45:20.420Z"
+  },
+  {
+   "id": "4c096e5fac00",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-045",
+   "name": "Drilbur",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "045",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/045/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.09,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:45:31.258Z"
   }
  ],
  "collections": [
