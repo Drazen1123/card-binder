@@ -2059,6 +2059,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:42:02.130Z"
+  },
+  {
+   "id": "04f0321212f0",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-034",
+   "name": "Zekrom ex",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "034",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/034/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.54,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:42:48.141Z"
   }
  ],
  "collections": [
