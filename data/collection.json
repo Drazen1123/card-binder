@@ -4414,6 +4414,27 @@
    "addedAt": "2026-12-14T20:20:39.202Z",
    "photo": "photos/09246e95c18f.jpg",
    "thumb": "photos/09246e95c18f.thumb.jpg"
+  },
+  {
+   "id": "1c4d4c5462ad",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-147",
+   "name": "Zweilous",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "147",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/147/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 8.76,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:20:51.424Z",
+   "photo": "photos/1c4d4c5462ad.jpg",
+   "thumb": "photos/1c4d4c5462ad.thumb.jpg"
   }
  ],
  "collections": [
