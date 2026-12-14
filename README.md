@@ -221,7 +221,8 @@ To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refre
 ## Known limits
 
 - Recognition is for English cards with an official image on TCGdex. Very new promos may have none yet: use search.
-- Sleeves and toploaders add glare. The scanner will tell you; tilt the card or take it out.
+- Sleeves and toploaders work: the scanner looks for the card inside the plastic and evens out reflections before
+  comparing. Strong glare still slows it down; tilt the card a little until the light streak moves off it.
 - Cards that share identical artwork (some reprints) can't be told apart by picture. The scanner picks the closest
   print and offers the others under *Not this card?*.
 - Holo vs reverse holo is assumed, not seen (see [Scanning](#scanning)).
