@@ -510,6 +510,27 @@
    "addedAt": "2026-12-14T19:22:15.892Z",
    "photo": "photos/ffc4df0e510a.jpg",
    "thumb": "photos/ffc4df0e510a.thumb.jpg"
+  },
+  {
+   "id": "281b8b8e2e8b",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-130",
+   "name": "Crustle",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "130",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/130/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 5.46,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:22.062Z",
+   "photo": "photos/281b8b8e2e8b.jpg",
+   "thumb": "photos/281b8b8e2e8b.thumb.jpg"
   }
  ],
  "collections": [
