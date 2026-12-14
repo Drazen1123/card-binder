@@ -174,6 +174,27 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:19:07.997Z"
+  },
+  {
+   "id": "014c9621280e",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-090",
+   "name": "Simisage",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "090",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/090/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 7.65,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:21:21.697Z",
+   "photo": "photos/014c9621280e.jpg",
+   "thumb": "photos/014c9621280e.thumb.jpg"
   }
  ],
  "collections": [
