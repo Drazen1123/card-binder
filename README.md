@@ -43,8 +43,9 @@ Optional: add a repository secret `POKEMONTCG_API_KEY` (free at pokemontcg.io) t
 The app only uses that API as a fallback.
 
 ### Scanning
-*Add → Scan cards* (or *Scan cards* inside a collection). Safari asks for the camera once. Hold the card inside
-the frame on a plain, darker surface with even light; the frame turns green and the card is added. Take it out of
+*Add → Scan cards* (or *Scan cards* inside a collection). Safari asks for the camera once. Hold the phone about
+**20 cm (8 in)** above the card, with the card inside the corners: phone cameras can't focus much closer. A green
+outline shows the scanner has the card; the card is added a moment later. It doesn't have to be perfectly lined up. Take it out of
 the frame and hold up the next one. Pick the condition at the bottom before you start; it applies to each card added.
 
 After each card you get a strip for 5 seconds before it's saved: tap the right **variant** (normal / holo /
@@ -224,6 +225,8 @@ To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refre
 - Cards that share identical artwork (some reprints) can't be told apart by picture. The scanner picks the closest
   print and offers the others under *Not this card?*.
 - Holo vs reverse holo is assumed, not seen (see [Scanning](#scanning)).
+- If the scanner won't recognise cards, tap *Not working? Send a test frame* in it. It saves the camera picture and what
+  the scanner made of it to `debug/` in the repo, so the problem can be reproduced. Delete that folder any time.
 - TCGplayer market prices are for ungraded near-mint copies. Condition multipliers are estimates, not sales data.
 - GitHub may run the cron job late at busy times. On public repos it disables scheduled workflows after 60 days
   without repository activity. Re-enable it in the Actions tab if that happens.
