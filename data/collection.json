@@ -2382,6 +2382,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:44:51.840Z"
+  },
+  {
+   "id": "ac95cc292599",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-042",
+   "name": "Golett",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "042",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/042/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.23,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:44:51.523Z"
   }
  ],
  "collections": [
