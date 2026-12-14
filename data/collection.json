@@ -2173,6 +2173,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:43:24.063Z"
+  },
+  {
+   "id": "6cd9e0a2f6b1",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-037",
+   "name": "Solosis",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "037",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/037/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.17,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:43:30.868Z"
   }
  ],
  "collections": [
