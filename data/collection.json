@@ -3994,6 +3994,27 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:56:39.976Z"
+  },
+  {
+   "id": "54e7a4de2cc2",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-090",
+   "name": "Cottonee",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "090",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/090/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 8.3,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:19:34.873Z",
+   "photo": "photos/54e7a4de2cc2.jpg",
+   "thumb": "photos/54e7a4de2cc2.thumb.jpg"
   }
  ],
  "collections": [
