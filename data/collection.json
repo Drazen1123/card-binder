@@ -1926,6 +1926,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:18.082Z"
+  },
+  {
+   "id": "c94d65321813",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-030",
+   "name": "Tynamo",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "030",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/030/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.16,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:24.405Z"
   }
  ],
  "collections": [
