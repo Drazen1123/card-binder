@@ -3066,6 +3066,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:49:19.091Z"
+  },
+  {
+   "id": "42eec26c1f92",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-063",
+   "name": "Klinklang",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "063",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/063/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.16,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:49:27.329Z"
   }
  ],
  "collections": [
