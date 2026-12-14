@@ -1945,6 +1945,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:24.405Z"
+  },
+  {
+   "id": "b073ce5749b8",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-030",
+   "name": "Tynamo",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "030",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/030/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.24,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:31.339Z"
   }
  ],
  "collections": [
