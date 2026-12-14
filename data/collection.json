@@ -1755,6 +1755,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:40:18.907Z"
+  },
+  {
+   "id": "7e5f5ecaf8b5",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-025",
+   "name": "Cubchoo",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "025",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/025/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.17,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:40:33.199Z"
   }
  ],
  "collections": [
