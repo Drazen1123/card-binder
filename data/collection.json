@@ -447,6 +447,27 @@
    "addedAt": "2026-12-14T19:22:01.592Z",
    "photo": "photos/bede3f291283.jpg",
    "thumb": "photos/bede3f291283.thumb.jpg"
+  },
+  {
+   "id": "1a29ff052440",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-121",
+   "name": "Beheeyem",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "121",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/121/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 5.18,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:22:10.779Z",
+   "photo": "photos/1a29ff052440.jpg",
+   "thumb": "photos/1a29ff052440.thumb.jpg"
   }
  ],
  "collections": [
