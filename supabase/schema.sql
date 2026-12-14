@@ -107,6 +107,9 @@ create policy "read meta" on public.meta for select to authenticated using (true
 revoke all on public.profiles, public.items, public.collections, public.snapshots, public.prices, public.meta from anon;
 grant select, insert, update, delete on public.profiles, public.items, public.collections, public.snapshots to authenticated;
 grant select on public.prices, public.meta to authenticated;
+-- The daily price job signs in with the secret key (role service_role). It skips the rules
+-- above, but newer Supabase projects still need it granted the tables explicitly.
+grant select, insert, update, delete on public.profiles, public.items, public.collections, public.snapshots, public.prices, public.meta to service_role;
 revoke all on function public.username_available(text) from public;
 grant execute on function public.username_available(text) to anon, authenticated;
 
