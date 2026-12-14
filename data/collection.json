@@ -2648,6 +2648,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:46:38.983Z"
+  },
+  {
+   "id": "6abf579afff6",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-050",
+   "name": "Throh",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "050",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/050/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.12,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:46:51.758Z"
   }
  ],
  "collections": [
