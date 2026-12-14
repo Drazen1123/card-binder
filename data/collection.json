@@ -3636,6 +3636,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:53:34.003Z"
+  },
+  {
+   "id": "50b9edec52ec",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-077",
+   "name": "Rufflet",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "077",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/077/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.14,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:53:34.355Z"
   }
  ],
  "collections": [
