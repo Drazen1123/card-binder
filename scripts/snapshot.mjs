@@ -1,36 +1,77 @@
 // Daily price snapshot, run by .github/workflows/price-snapshot.yml (Node 20+, no npm deps).
 //
-//   1. read  data/collection.json  (written by the app)
-//   2. fetch today's price for every raw card (js/pricing.js - the same code the app runs)
-//   3. write data/prices.json      (latest prices; the app values cards from this)
-//   4. write data/history.json     (append today's totals, per type and per item)
+//   1. read every account's cards and collections from the Supabase database
+//   2. fetch today's price of every raw card anyone owns, once per card
+//      (js/pricing.js - the same code the app runs)
+//   3. save the prices (shared by everyone) and the time of this update
+//   4. record today's value snapshot for each account, for its charts
 //
-// The workflow then commits those two files. This script never touches collection.json,
-// so it can't conflict with a card you add from your phone at the same moment.
+// It needs two repository secrets (Settings -> Secrets and variables -> Actions):
+//   SUPABASE_URL         https://<project>.supabase.co
+//   SUPABASE_SECRET_KEY  the project's *secret* key (sb_secret_...). It bypasses the
+//                        database's security rules, so it lives only in GitHub's secrets.
 //
-// Run locally:  node scripts/snapshot.mjs
+// Run locally:  SUPABASE_URL=... SUPABASE_SECRET_KEY=... node scripts/snapshot.mjs
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { refreshPrices, summarize, appendSnapshot, todayISO } from '../js/pricing.js';
+import { refreshPrices, summarize, todayISO } from '../js/pricing.js';
 
-const DIR = process.env.DATA_DIR || 'data';
-const readJSON = async (file, fallback) => {
-  try {
-    return JSON.parse(await readFile(`${DIR}/${file}`, 'utf8'));
-  } catch (e) {
-    if (e.code === 'ENOENT') return fallback;
-    throw e;
+const URL_ = process.env.SUPABASE_URL?.replace(/\/$/, '');
+const KEY = process.env.SUPABASE_SECRET_KEY;
+if (!URL_ || !KEY) {
+  console.error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set (repository secrets).');
+  process.exit(1);
+}
+// New-style secret keys go in the apikey header only; old service_role JWTs also as Bearer.
+const HEADERS = { apikey: KEY, 'Content-Type': 'application/json', ...(KEY.startsWith('eyJ') ? { Authorization: `Bearer ${KEY}` } : {}) };
+
+async function rest(path, { method = 'GET', body, prefer } = {}) {
+  const res = await fetch(`${URL_}/rest/v1/${path}`, {
+    method,
+    headers: { ...HEADERS, ...(prefer ? { Prefer: prefer } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`${method} ${path.split('?')[0]}: ${res.status} ${await res.text()}`);
+  return res.status === 204 || method !== 'GET' ? null : res.json();
+}
+
+async function all(table, select) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const rows = await rest(`${table}?select=${select}&order=user_id&offset=${from}&limit=1000`);
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+
+const upsert = async (table, rows, onConflict) => {
+  for (let i = 0; i < rows.length; i += 500) {
+    await rest(`${table}?on_conflict=${onConflict}`, { method: 'POST', body: rows.slice(i, i + 500), prefer: 'resolution=merge-duplicates,return=minimal' });
   }
 };
-const writeJSON = (file, value) => writeFile(`${DIR}/${file}`, JSON.stringify(value, null, 1) + '\n');
 
-const collection = await readJSON('collection.json', { items: [] });
-const prevPrices = await readJSON('prices.json', { cards: {} });
-const history = await readJSON('history.json', { snapshots: [] });
-const items = collection.items || [];
+// ---------------------------------------------------------------- read everyone's cards
 
-console.log(`Pricing ${items.filter((i) => i.type === 'raw').length} raw cards (${items.length} items total)…`);
-const prices = await refreshPrices(items, prevPrices, {
+const itemRows = await all('items', 'user_id,data');
+const colRows = await all('collections', 'user_id,data');
+const users = new Map(); // user id -> { items, collections }
+const of = (id) => users.get(id) || users.set(id, { items: [], collections: [] }).get(id);
+for (const r of itemRows) of(r.user_id).items.push(r.data);
+for (const r of colRows) of(r.user_id).collections.push(r.data);
+const allItems = itemRows.map((r) => r.data);
+
+const prevRows = [];
+for (let from = 0; ; from += 1000) {
+  const rows = await rest(`prices?select=card_key,data&order=card_key&offset=${from}&limit=1000`);
+  prevRows.push(...rows);
+  if (rows.length < 1000) break;
+}
+const prevPrices = { cards: Object.fromEntries(prevRows.map((r) => [r.card_key, r.data])) };
+
+// ---------------------------------------------------------------- price every card once
+
+console.log(`Pricing ${allItems.filter((i) => i.type === 'raw').length} raw cards of ${users.size} account(s)…`);
+const prices = await refreshPrices(allItems, prevPrices, {
   concurrency: 4,
   log: console.warn,
   apiKey: process.env.POKEMONTCG_API_KEY || undefined,
@@ -39,21 +80,27 @@ console.log(`Prices: ${prices.stats.ok} updated, ${prices.stats.failed} failed (
 
 // If every lookup failed (API outage) don't record a misleading day; exit non-zero so the
 // run shows red in the Actions tab and GitHub emails you.
-const rawCount = Object.keys(prices.cards).length + prices.stats.failed;
-if (prices.stats.ok === 0 && prices.stats.failed > 0 && rawCount > 0) {
-  console.error('Every price lookup failed; leaving files unchanged.');
+if (prices.stats.ok === 0 && prices.stats.failed > 0) {
+  console.error('Every price lookup failed; nothing saved.');
   process.exit(1);
 }
 
-const summary = summarize(items, prices, collection.collections || []);
-await writeJSON('prices.json', prices);
-if (items.length) {
-  await writeJSON('history.json', appendSnapshot(history, summary, todayISO()));
-  console.log(`Snapshot ${todayISO()}: total $${summary.total.toFixed(2)}`, summary.byType);
-} else {
+const now = new Date().toISOString();
+await upsert('prices', Object.entries(prices.cards).map(([card_key, data]) => ({ card_key, data, updated_at: now })), 'card_key');
+await upsert('meta', [{ key: 'prices', data: { updatedAt: prices.updatedAt, eurUsd: prices.eurUsd } }], 'key');
+
+// ---------------------------------------------------------------- one snapshot per account
+
+const date = todayISO();
+const snaps = [];
+for (const [user_id, u] of users) {
   // A $0 day before the first card would make every chart start with a fake jump.
-  console.log('Collection is empty: no snapshot recorded.');
+  if (!u.items.length) continue;
+  const s = summarize(u.items, prices, u.collections);
+  snaps.push({ user_id, date, data: { total: s.total, byType: s.byType, groups: s.groups, items: s.items } });
 }
+await upsert('snapshots', snaps, 'user_id,date');
+console.log(`Snapshot ${date}: ${snaps.length} account(s) recorded.`);
 
 // Keep the OCR name dictionary current so cards from newly released sets are recognised.
 // Best effort: a failure here must not fail the price snapshot.
