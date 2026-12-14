@@ -2515,6 +2515,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:45:31.641Z"
+  },
+  {
+   "id": "bfbb272917e2",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-046",
+   "name": "Excadrill ex",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "046",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/046/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.48,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:45:47.105Z"
   }
  ],
  "collections": [
