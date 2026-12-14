@@ -1888,6 +1888,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:10.028Z"
+  },
+  {
+   "id": "2bda91460910",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-029",
+   "name": "Emolga",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "029",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/029/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.14,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:17.765Z"
   }
  ],
  "collections": [
