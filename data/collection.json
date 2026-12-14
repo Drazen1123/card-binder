@@ -3655,6 +3655,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:53:34.355Z"
+  },
+  {
+   "id": "bcb209fd7cbb",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-078",
+   "name": "Braviary",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "078",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/078/low.webp",
+   "variant": "normal",
+   "variantLabel": "Normal",
+   "finish": "normal",
+   "marketPrice": 0.1,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:53:47.192Z"
   }
  ],
  "collections": [
