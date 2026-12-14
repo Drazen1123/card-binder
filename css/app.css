@@ -289,7 +289,8 @@ body.scanning { overflow: hidden; }
 .scanner { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; }
 .scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* the guide: a card-shaped window, everything around it dimmed */
-.scan-guide { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(74vw, calc(58vh * 63 / 88)); aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45); }
+/* sized so the card is ~20 cm from the lens: phone cameras can't focus much closer */
+.scan-guide { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(50vw, calc(42vh * 63 / 88)); aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45); }
 .scan-guide i { position: absolute; width: 28px; height: 28px; border: 4px solid #fff; }
 .scan-guide i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
 .scan-guide i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
@@ -302,7 +303,11 @@ body.scanning { overflow: hidden; }
 .scan-target select { font: inherit; font-size: 16px; color: #fff; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; padding: 6px 8px; width: auto; max-width: 100%; }
 .scan-count { font-size: 13px; font-weight: 600; background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
 .scan-count:empty { display: none; }
-.scan-status { position: absolute; left: 50%; top: calc(46% + min(37vw * 88 / 63, 29vh) + 14px); transform: translateX(-50%); max-width: 88vw; text-align: center; font-size: 16px; font-weight: 600; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); }
+.scan-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scan-tip { position: absolute; left: 50%; top: calc(44% - min(25vw * 88 / 63, 21vh) - 44px); transform: translateX(-50%); width: max-content; max-width: 88vw; font-size: 14px; color: rgba(255, 255, 255, 0.9); text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.scan-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
+.scan-links .link-btn { background: none; border: 0; font: inherit; font-size: 13px; color: rgba(255, 255, 255, 0.7); text-decoration: underline; }
+.scan-status { position: absolute; left: 50%; top: calc(44% + min(25vw * 88 / 63, 21vh) + 14px); transform: translateX(-50%); max-width: 88vw; text-align: center; font-size: 16px; font-weight: 600; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); }
 .scan-status[data-kind='warn'] { background: #b26b00; }
 .scan-status[data-kind='bad'] { background: #b3261e; border-radius: 14px; }
 .scan-status[data-kind='good'] { background: #00805f; }
