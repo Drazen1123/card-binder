@@ -3845,6 +3845,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:54:38.263Z"
+  },
+  {
+   "id": "301788e84ebb",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-083",
+   "name": "N's Plan",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "083",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/083/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.85,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:54:50.105Z"
   }
  ],
  "collections": [
