@@ -1622,6 +1622,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:39:30.442Z"
+  },
+  {
+   "id": "95f55c6c2849",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-020",
+   "name": "Palpitoad",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "020",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/020/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.22,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:30.825Z"
   }
  ],
  "collections": [
