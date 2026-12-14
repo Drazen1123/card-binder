@@ -4162,6 +4162,27 @@
    "addedAt": "2026-12-14T20:20:03.477Z",
    "photo": "photos/0574e23a7993.jpg",
    "thumb": "photos/0574e23a7993.thumb.jpg"
+  },
+  {
+   "id": "b3d386d76ea8",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-118",
+   "name": "Stunfisk",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "118",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/118/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 5.25,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:20:09.562Z",
+   "photo": "photos/b3d386d76ea8.jpg",
+   "thumb": "photos/b3d386d76ea8.thumb.jpg"
   }
  ],
  "collections": [
