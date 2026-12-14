@@ -1451,6 +1451,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:38:07.754Z"
+  },
+  {
+   "id": "8fc77fc2d4e6",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-016",
+   "name": "Volcarona",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "016",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/016/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.37,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:38:08.172Z"
   }
  ],
  "collections": [
