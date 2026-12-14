@@ -2363,6 +2363,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:44:26.040Z"
+  },
+  {
+   "id": "457b5339a0fc",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-042",
+   "name": "Golett",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "042",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/042/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.31,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:44:51.840Z"
   }
  ],
  "collections": [
