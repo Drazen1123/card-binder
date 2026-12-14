@@ -3237,6 +3237,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:50:55.135Z"
+  },
+  {
+   "id": "f6e157f8d029",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-067",
+   "name": "Genesect ex",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "067",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/067/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.72,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:51:09.649Z"
   }
  ],
  "collections": [
