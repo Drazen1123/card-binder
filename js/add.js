@@ -59,7 +59,7 @@ export function detectCard(img) {
       gh = gw / CARD_RATIO;
     }
     const a = analyzeFrame(img, { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh });
-    if (a.box && !['far', 'nocard'].includes(a.status)) return a;
+    if (a.found === 'edges' && a.status !== 'far') return a;
   }
   return null;
 }

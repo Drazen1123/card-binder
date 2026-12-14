@@ -13,7 +13,8 @@
 // what stops a misread "11/059" from adding the wrong Charizard.
 
 import * as store from './store.js';
-import { analyzeFrame, cardCrops, cropCard, MESSAGES } from './vision.js';
+import { analyzeFrame, cardCrops, guideCrops, cropCard, sigDiff, MESSAGES } from './vision.js';
+import { drawRegion } from './fingerprint.js';
 import { fingerprint, rank, withFingerprints } from './fingerprint.js';
 import { readCard, warmUp } from './ocr.js';
 import { findCandidates, getCard, getEurUsd, toUSD, CONDITIONS, FINISH_LABELS, finishOf, itemFinish, UNSORTED } from './pricing.js';
@@ -32,6 +33,10 @@ const ACCEPT_LOOSE = 36;
 const MARGIN_LOOSE = 10;
 const SAVE_DELAY = 4500; // ms a card stays undoable before it is committed
 const COND_KEY = 'binder.scanCondition';
+// sigDiff above this (mean brightness change per block of the guide area, 0-255) means the
+// card in the frame was taken away, not just moved. Measured on simulated frames: the same
+// card shifted and turned a little 7-32, card -> empty table 50-98.
+const CHANGE = 42;
 
 export function renderScan(el, colId) {
   const col = colId && colId !== UNSORTED ? store.findCollection(colId) : null;
@@ -44,6 +49,7 @@ export function renderScan(el, colId) {
   el.innerHTML = `
     <div class="scanner">
       <video id="cam" playsinline muted autoplay></video>
+      <canvas id="overlay" class="scan-overlay"></canvas>
       <div class="scan-guide" id="guide"><i></i><i></i><i></i><i></i></div>
       <div class="scan-top">
         <button class="scan-close" id="close" aria-label="Close scanner">✕</button>
@@ -62,6 +68,7 @@ export function renderScan(el, colId) {
         <div class="scan-count" id="count" aria-live="polite"></div>
       </div>
       <div class="scan-status" id="status" role="status" aria-live="polite">Starting camera…</div>
+      <div class="scan-tip" id="tip">Hold the phone about 20 cm (8 in) above the card</div>
       <div class="scan-result" id="result" hidden></div>
       <div class="scan-bottom">
         <div class="seg-control scan-cond" role="radiogroup" aria-label="Condition for scanned cards">
@@ -69,7 +76,10 @@ export function renderScan(el, colId) {
             .map((c) => `<label class="seg-opt"><input type="radio" name="scanCond" value="${c}" ${c === condition ? 'checked' : ''}><span>${c}</span></label>`)
             .join('')}
         </div>
-        <a class="scan-manual" href="#/add/raw${col ? '?col=' + encodeURIComponent(col.id) : ''}">Can’t scan it? Search by name</a>
+        <div class="scan-links">
+          <a class="scan-manual" href="#/add/raw${col ? '?col=' + encodeURIComponent(col.id) : ''}">Can’t scan it? Search by name</a>
+          <button class="scan-manual link-btn" id="report">Not working? Send a test frame</button>
+        </div>
       </div>
     </div>`;
 
@@ -117,7 +127,7 @@ export function renderScan(el, colId) {
 
   // ---------------------------------------------------------------- OCR (free mode only)
 
-  const ocr = { busy: false, tries: 0, last: 0, result: null };
+  const ocr = { busy: false, tries: 0, last: 0, result: null, sig: null };
   const ocrPool = new Set();
 
   async function runOcr(frameBox) {
@@ -172,10 +182,10 @@ export function renderScan(el, colId) {
   // ---------------------------------------------------------------- frame loop
 
   let streak = { id: null, n: 0 };
-  let lock = null; // the card just added: ignore it until it leaves the frame
-  let emptyFrames = 0;
+  let lock = null; // the card just added: { id, sig, changed } - ignored until it leaves the frame
   let okSince = 0;
   let timer = 0;
+  let last = null; // the latest frame's analysis, for the test-frame report
 
   function guideInVideo() {
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -201,43 +211,56 @@ export function renderScan(el, colId) {
   async function step() {
     const guide = guideInVideo();
     const a = analyzeFrame(video, guide);
+    drawOverlay(a);
+    last = { a, guide, ranked: [] };
+    $('#tip', el).hidden = !!session.length; // the distance tip, until the first card is in
 
-    if (a.status !== 'ok') {
-      streak = { id: null, n: 0 };
-      okSince = 0;
-      if (a.status === 'nocard') {
-        if (++emptyFrames >= 2 && lock) {
-          lock = null;
-          resetForNextCard();
-        }
+
+    // Recognition runs on every usable frame, outline seen or not: the quality checks only
+    // explain a miss, they don't block a match (a bit of glare rarely hides a whole card).
+    let crops = [], ranked = [], best = null;
+    if (a.status !== 'dark' && pool.size) {
+      const refs = [...pool.values()];
+      crops = a.found === 'edges' ? cardCrops(video, a.box) : guideCrops(video, a.guideBox);
+      let fps = crops.map(fingerprint);
+      ranked = rank(fps, refs);
+      // An outline that doesn't match anything may be the wrong lines (a grey card on a grey
+      // table): also try the card where the guide is.
+      if (a.found === 'edges' && !(ranked[0]?.score <= ACCEPT)) {
+        const more = guideCrops(video, a.guideBox);
+        crops = crops.concat(more);
+        fps = fps.concat(more.map(fingerprint));
+        ranked = rank(fps, refs);
       }
-      if (lock) return say('Added ✓ — next card', 'good');
-      if (a.status === 'nocard' && learning) return say(`Getting ${master?.setName || 'the set'} ready… ${Math.round((learning.done / learning.total) * 100)}%`);
-      let msg = MESSAGES[a.status];
-      if (a.status === 'blur' && a.box && a.box.h > guide.h * 0.98) msg = 'Too close to focus — move back a little';
-      return say(msg, a.status === 'nocard' ? '' : 'warn');
+      best = decide(ranked);
+      last.ranked = ranked.slice(0, 5).map((r) => ({ id: r.id, name: r.name, score: +r.score.toFixed(1) }));
     }
-    emptyFrames = 0;
-    okSince ||= Date.now();
 
-    const crops = cardCrops(video, a.box);
-    const fps = crops.map(fingerprint);
-    const ranked = pool.size ? rank(fps, [...pool.values()]) : [];
-    const best = decide(ranked);
-
+    // The card just added stays locked, so leaving it there doesn't add it twice. It's
+    // released when another card is recognised, or when the picture in the guide changes a
+    // lot for a moment (card taken away) - so the same card can be scanned again on purpose.
     if (lock) {
-      if (!best || best.id === lock.id) return say('Added ✓ — next card', 'good');
-      lock = null; // a different card is in the frame now
+      if (best?.id === lock.id) {
+        lock.sig = a.sig; // still there, maybe moved: compare against where it is now
+        lock.changed = 0;
+        return say('Added ✓ — next card', 'good');
+      }
+      if (!best) {
+        lock.changed = sigDiff(a.sig, lock.sig) > CHANGE ? lock.changed + 1 : 0;
+        if (lock.changed < 2) return say('Added ✓ — next card', 'good');
+      }
+      lock = null;
       resetForNextCard();
     }
 
     if (best) {
       streak = streak.id === best.id ? { id: best.id, n: streak.n + 1 } : { id: best.id, n: 1 };
       if (streak.n >= 2) {
-        const angle = crops[best.at]?.angle ?? 0;
-        const photo = cropCard(video, a.box, 900, angle);
-        lock = { id: best.id };
+        const crop = crops[best.at];
+        const photo = cropCard(video, crop.box, 900, crop.angle);
+        lock = { id: best.id, sig: a.sig, changed: 0 };
         streak = { id: null, n: 0 };
+        okSince = 0;
         accept(best, ranked, photo);
         return say('Added ✓ — next card', 'good');
       }
@@ -245,16 +268,99 @@ export function renderScan(el, colId) {
     }
     streak = { id: null, n: 0 };
 
+    // Not recognised (yet): say what would help.
+    const looksOk = a.status === 'ok';
+    if (looksOk) okSince ||= Date.now();
+    else okSince = 0;
+    if (learning) return say(`Getting ${master?.setName || 'the set'} ready… ${Math.round((learning.done / learning.total) * 100)}%`);
+    const hint = () => say(MESSAGES[a.status] || MESSAGES.nocard, a.status === 'nocard' ? '' : 'warn');
+
     if (master) {
-      if (learning) return say(`Getting ${master.setName} ready… ${Math.round((learning.done / learning.total) * 100)}%`);
-      if (Date.now() - okSince > 2500) return say(`Not finding this in ${master.setName}. Wrong set, or tilt it out of the glare.`, 'warn');
-      return say('Hold still…');
+      if (looksOk && Date.now() - okSince > 2500) return say(`Not finding this in ${master.setName}. Wrong set, or tilt it out of the glare.`, 'warn');
+      return looksOk ? say('Hold still…') : hint();
     }
+
+    // Free mode: read the name and number to find which pictures to compare against.
+    // A new card (the picture changed) gets fresh tries; the same view isn't re-read forever.
     if (ocr.busy) return say('Reading the card…');
-    if (ocr.tries >= 3) return say('Can’t identify this card. Try more light, or search by name below.', 'warn');
-    if (Date.now() - ocr.last > 800 && Date.now() - okSince > 300) runOcr(a.box);
-    return say(ocr.tries ? 'Still looking…' : 'Reading the card…');
+    // a different view, or a while since the last try: read again
+    if (ocr.tries && (sigDiff(a.sig, ocr.sig) > CHANGE || Date.now() - ocr.last > 8000)) ocr.tries = 0;
+    const readable = a.status === 'ok' || (a.found === 'guide' && a.status === 'nocard');
+    const maxTries = a.found === 'edges' ? 3 : 2;
+    if (readable && ocr.tries < maxTries && Date.now() - ocr.last > 800 && (a.found === 'guide' || Date.now() - okSince > 300)) {
+      ocr.sig = a.sig;
+      runOcr(a.box);
+      return say('Reading the card…');
+    }
+    if (ocr.tries >= maxTries && readable) return say('Can’t identify this card. Line it up with the corners, or search by name below.', 'warn');
+    return looksOk ? say(ocr.tries ? 'Still looking…' : 'Hold still…') : hint();
   }
+
+  // The outline the scanner found, drawn over the video: you can see it has the card.
+  const overlay = $('#overlay', el);
+  function drawOverlay(a) {
+    const r = video.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    if (overlay.width !== Math.round(r.width * dpr)) {
+      overlay.width = Math.round(r.width * dpr);
+      overlay.height = Math.round(r.height * dpr);
+    }
+    const ctx = overlay.getContext('2d');
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    if (a.found !== 'edges') return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const scale = Math.max(r.width / vw, r.height / vh) * dpr;
+    const ox = (r.width * dpr - vw * scale) / 2, oy = (r.height * dpr - vh * scale) / 2;
+    const b = a.box;
+    const t = ((b.angle || 0) * Math.PI) / 180;
+    const h = ((b.h + b.w / (63 / 88)) / 2) * Math.cos(t) * scale;
+    const w = h * (63 / 88);
+    ctx.save();
+    ctx.translate(ox + (b.x + b.w / 2) * scale, oy + (b.y + b.h / 2) * scale);
+    ctx.rotate(t);
+    ctx.lineWidth = 3 * dpr;
+    ctx.strokeStyle = a.status === 'ok' ? 'rgba(80, 230, 160, 0.95)' : 'rgba(255, 200, 80, 0.95)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.045) : ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // "Not working? Send a test frame": saves what the camera sees, plus what the scanner made
+  // of it, to debug/ in the repo, so a problem can be reproduced on a computer.
+  $('#report', el).addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (!video.videoWidth) return toast('The camera isn’t running yet.', 'error');
+    if (!store.canSave()) return toast('Connect your GitHub repo in Settings first.', 'error');
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    try {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const k = Math.min(1, 1920 / Math.max(vw, vh));
+      const frame = drawRegion(video, 0, 0, vw, vh, Math.round(vw * k), Math.round(vh * k));
+      const jpeg = await toJpeg(frame, 0.9);
+      const a = last?.a || {};
+      await store.saveScanReport(jpeg, {
+        video: [vw, vh],
+        savedScale: +k.toFixed(4),
+        screen: [innerWidth, innerHeight, devicePixelRatio],
+        guide: last?.guide,
+        analysis: { status: a.status, found: a.found, pass: a.pass, box: a.box, metrics: a.metrics },
+        top: last?.ranked || [],
+        pool: pool.size,
+        master: master?.setId || null,
+        ocr: ocr.result ? { name: ocr.result.name, number: ocr.result.number, total: ocr.result.total } : null,
+        status: statusEl.textContent,
+        userAgent: navigator.userAgent,
+      });
+      toast('Test frame saved to your repo (debug folder).');
+    } catch (err) {
+      toast(`Couldn’t send it: ${err.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Not working? Send a test frame';
+    }
+  });
 
   // ---------------------------------------------------------------- adding
 
@@ -375,7 +481,7 @@ export function renderScan(el, colId) {
           source: c.source || 'tcgdex', cardId: c.id, name: c.name, setId: c.setId, setName: c.setName, number: c.number, image: c.image,
           variant: v.key, variantLabel: v.label, finish: v.finish, marketPrice: v.usd,
         });
-        lock = { id: c.id };
+        lock = { id: c.id, sig: last?.a.sig, changed: 0 };
         showResult(entry);
       }),
     );
@@ -396,7 +502,7 @@ export function renderScan(el, colId) {
     if (i >= 0 && !entry.saved) pending.splice(i, 1);
     session.splice(session.indexOf(entry), 1);
     if (entry.saved) await store.deleteItem(entry.item.id).catch((e) => toast(e.message, 'error'));
-    lock = { id: entry.item.cardId }; // don't re-add it while it's still in front of the camera
+    lock = { id: entry.item.cardId, sig: last?.a.sig, changed: 0 }; // don't re-add it while it's still in front of the camera
     updateCount();
     toast(`Removed ${entry.item.name}`);
   }
@@ -467,7 +573,9 @@ export function renderScan(el, colId) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        // As sharp as the phone offers: with the card ~20 cm away (where phone cameras focus)
+        // it fills less of the picture, so resolution matters.
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
       });
       if (!alive) return stream.getTracks().forEach((t) => t.stop());
       video.srcObject = stream;

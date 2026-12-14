@@ -200,6 +200,23 @@ export async function addItems(entries) {
   await commitCollection(msg, (list) => [...list.filter((i) => !ids.has(i.id)), ...added], files);
 }
 
+/**
+ * Scanner test frame: the camera picture plus what the scanner made of it, saved to debug/
+ * (one commit), so scanning problems can be reproduced on a computer. Keeps the last 30.
+ */
+export async function saveScanReport(jpeg, info) {
+  const gh = requireRepo();
+  const id = new Date().toISOString().replace(/[:.]/g, '-');
+  const path = `debug/scan-${id}.jpg`;
+  await gh.commitJSON({
+    path: 'debug/scans.json',
+    fallback: [],
+    message: 'Scanner test frame',
+    extraFiles: [{ path, base64: await blobToBase64(jpeg) }],
+    mutate: (list) => [...(Array.isArray(list) ? list : []), { at: new Date().toISOString(), image: path, ...info }].slice(-30),
+  });
+}
+
 export async function moveItems(ids, collectionId) {
   const set = new Set(ids);
   const target = collectionId && collectionId !== UNSORTED ? collectionId : undefined;
