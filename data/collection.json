@@ -4015,6 +4015,27 @@
    "addedAt": "2026-12-14T20:19:34.873Z",
    "photo": "photos/54e7a4de2cc2.jpg",
    "thumb": "photos/54e7a4de2cc2.thumb.jpg"
+  },
+  {
+   "id": "4999cf23ef42",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5w-093",
+   "name": "Shelmet",
+   "setId": "sv10.5w",
+   "setName": "White Flare",
+   "number": "093",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5w/093/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 5.37,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "aea9fff422c9",
+   "addedAt": "2026-12-14T20:19:43.020Z",
+   "photo": "photos/4999cf23ef42.jpg",
+   "thumb": "photos/4999cf23ef42.thumb.jpg"
   }
  ],
  "collections": [
