@@ -1679,6 +1679,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:39:48.703Z"
+  },
+  {
+   "id": "de37c660340f",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-023",
+   "name": "Carracosta",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "023",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/023/low.webp",
+   "variant": "holofoil",
+   "variantLabel": "Holo",
+   "finish": "holo",
+   "marketPrice": 0.23,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:39:59.230Z"
   }
  ],
  "collections": [
