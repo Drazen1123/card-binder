@@ -1983,6 +1983,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:41:38.554Z"
+  },
+  {
+   "id": "279d8d819ba2",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-031",
+   "name": "Eelektrik",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "031",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/031/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.25,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:41:38.938Z"
   }
  ],
  "collections": [
