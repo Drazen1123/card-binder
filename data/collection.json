@@ -1356,6 +1356,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:37:24.489Z"
+  },
+  {
+   "id": "74893f3b74de",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-015",
+   "name": "Larvesta",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "015",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/015/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.25,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:37:44.474Z"
   }
  ],
  "collections": [
