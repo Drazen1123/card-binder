@@ -207,8 +207,11 @@ To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refre
 ## Known limits
 
 - Recognition is for English cards with an official image on TCGdex. Very new promos may have none yet: use search.
-- Sleeves and toploaders work: the scanner looks for the card inside the plastic and evens out reflections before
-  comparing. Strong glare still slows it down; tilt the card a little until the light streak moves off it.
+- Sleeves, toploaders and binder pages work: the scanner finds the nested outlines (pocket, toploader, card), evens
+  out reflections, and compares which way the lines of the art run, which holo foil and plastic change little.
+  Hold the phone straight above the card: from an angle the card looks squashed. Strong glare still slows it down.
+  A few cards stay out of reach behind three layers of plastic (on test photos, a dark full-art Duskull): the
+  scanner would rather miss them than add a wrong card. Use search, or take that one card out.
 - Cards that share identical artwork (some reprints) can't be told apart by picture. The scanner picks the closest
   print and offers the others under *Not this card?*.
 - Holo vs reverse holo is assumed, not seen (see [Scanning](#scanning)).
