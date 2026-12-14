@@ -3,12 +3,12 @@
 //
 // No framework and no build step: the app is a handful of ES modules served as-is by
 // GitHub Pages. Nothing to install, nothing to compile, and "view source" is the source.
+// Data lives in a Supabase project (see store.js): everyone signs in and sees only their own cards.
 
 import * as store from './store.js';
 import { lineChart, segmentedBar } from './charts.js';
 import { CONDITIONS, CONDITION_LABELS, TYPE_LABELS, TYPES, itemValue, unitValue, getCard, getSets, UNSORTED, FINISH_LABELS, FINISH_SHORT, finishOf } from './pricing.js';
 import { $, $$, esc, money, timeAgo, toast, busy, uid } from './util.js';
-import { GitHubRepo } from './github.js';
 import { renderAdd } from './add.js';
 import { renderScan } from './scan.js';
 import { getChecklist, progress } from './sets.js';
@@ -40,6 +40,10 @@ function route() {
   const prev = cleanup;
   cleanup = null;
   if (typeof prev === 'function') prev();
+  // Nothing but the sign-in screen until someone is signed in.
+  const gate = store.state.loaded && !store.signedIn() && store.state.origin !== 'cache';
+  document.body.classList.toggle('signed-out', gate);
+  if (gate) return renderSignIn(view);
   const fn = routes[name] || renderHome;
   const tab = routes[name] ? (TAB_OF[name] ?? name) : '';
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
@@ -49,8 +53,15 @@ function route() {
   if (typeof r === 'function') cleanup = r;
 }
 window.addEventListener('hashchange', route);
+let wasIn = null;
 store.onChange(() => {
-  // Re-render read-only screens when data arrives; never yank the user out of a form.
+  // Signing in or out changes everything; otherwise re-render read-only screens when data
+  // arrives, never yanking the user out of a form.
+  const isIn = store.signedIn() || store.state.origin === 'cache';
+  if (isIn !== wasIn) {
+    wasIn = isIn;
+    return route();
+  }
   if (['', 'collection', 'item', 'col'].includes(routeName())) route();
 });
 
@@ -156,7 +167,7 @@ function renderHome(el) {
   }
 
   const banner = !store.canSave()
-    ? `<a class="banner" href="#/settings">Connect your GitHub repo to start saving cards →</a>`
+    ? `<a class="banner" href="#/settings">Sign in to start saving cards →</a>`
     : store.state.origin === 'cache'
       ? `<div class="banner warn">Offline — showing your last saved copy.</div>`
       : '';
@@ -395,7 +406,7 @@ function renderNewCollection(el) {
   let set = null;
   el.innerHTML = `
     <header class="page-head"><a class="back" href="#/collection">‹ Cards</a><h1>New collection</h1></header>
-    ${store.canSave() ? '' : `<a class="banner" href="#/settings">Connect your GitHub repo first so collections can be saved →</a>`}
+    ${store.canSave() ? '' : `<a class="banner" href="#/settings">Sign in first so collections can be saved →</a>`}
     <form id="ncForm" class="form panel">
       <div class="seg-control" role="radiogroup" aria-label="Kind of collection">
         <label class="seg-opt"><input type="radio" name="kind" value="custom" checked><span>Custom</span></label>
@@ -792,7 +803,7 @@ function renderItem(el, id) {
   });
 
   $('#deleteBtn', el).addEventListener('click', async (e) => {
-    if (!confirm(`Delete “${it.name}” and its photo from your collection? Its past values stay in the history file.`)) return;
+    if (!confirm(`Delete “${it.name}” and its photo from your collection? Its past values stay in your history.`)) return;
     await busy(e.target, () => store.deleteItem(it.id), 'Deleting…');
     toast('Deleted');
     location.hash = col ? `#/col/${encodeURIComponent(col.id)}` : '#/collection';
@@ -802,72 +813,60 @@ function renderItem(el, id) {
 // ---------------------------------------------------------------- settings
 
 function renderSettings(el) {
-  const s = store.getSettings();
+  const u = store.state.user;
   el.innerHTML = `
     <header class="page-head"><h1>Settings</h1></header>
     <section class="panel">
-      <h2>GitHub repository</h2>
-      <p class="muted small">Your collection, photos and price history are saved as files in this repo. Use a
-        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>
-        limited to this one repository, with <b>Contents: read and write</b> (add <b>Actions: read and write</b> to use “Update prices now”).
-        It stays on this phone only.</p>
-      <form id="ghForm" class="form">
-        <label>Owner<input name="owner" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.owner || guessOwner())}"></label>
-        <label>Repository<input name="repo" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.repo || guessRepo())}"></label>
-        <label>Branch<input name="branch" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.branch || 'main')}"></label>
-        <label>Token<input name="token" type="password" autocomplete="off" placeholder="${s.token ? '•••••••• (saved)' : 'github_pat_…'}"></label>
-        <button class="btn primary" type="submit">Test and save</button>
-      </form>
-      ${s.token ? `<button class="btn" id="forget">Remove token from this phone</button>` : ''}
+      <h2>Account</h2>
+      <p>Signed in as <b>${esc(u?.username || '')}</b> <span class="muted small">${esc(u?.email || '')}</span></p>
+      <p class="muted small">Your cards, photos and history are private to this account. Friends can make their own
+        account in this app; nobody sees anyone else's collection.</p>
+      <details class="inline-details">
+        <summary>Change password</summary>
+        <form id="pwForm" class="form">
+          <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="btn" type="submit">Change password</button>
+        </form>
+      </details>
+      <button class="btn" id="signOut">Sign out</button>
       <p class="muted small">Status: ${
-        store.state.origin === 'github' ? 'connected, reading from the repo' : store.state.origin === 'pages' ? 'read-only (no token)' : esc(store.state.origin)
+        store.state.origin === 'db' ? 'connected' : store.state.origin === 'cache' ? 'offline, showing the copy on this phone' : esc(store.state.origin)
       }${store.state.error ? ` — <span class="error-text">${esc(store.state.error)}</span>` : ''}</p>
     </section>
 
+    <section class="panel" id="legacyPanel" hidden></section>
+
     <section class="panel">
       <h2>Prices</h2>
-      <p class="muted small">A GitHub Action re-prices every raw card once a day and records a snapshot for the charts.
-        Last run: ${store.state.prices.updatedAt ? new Date(store.state.prices.updatedAt).toLocaleString() : 'not yet'}.</p>
-      <button class="btn" id="runNow" ${store.canSave() ? '' : 'disabled'}>Update prices now</button>
+      <p class="muted small">Every card anyone has is re-priced once a day, and today's value is recorded for your charts.
+        Last daily update: ${store.state.prices.updatedAt ? new Date(store.state.prices.updatedAt).toLocaleString() : 'not yet'}.</p>
+      <button class="btn" id="runNow">Update my prices now</button>
       <h3>Condition multipliers (of Near Mint price)</h3>
       <dl class="facts">${Object.entries(CONDITIONS)
         .map(([k, v]) => `<dt>${k} · ${CONDITION_LABELS[k]}</dt><dd>${Math.round(v * 100)}%</dd>`)
         .join('')}</dl>
-      <p class="muted small">Change these in <code>js/pricing.js</code>; the app and the daily job both use that file.</p>
     </section>
 
     <section class="panel">
       <h2>Data</h2>
       <button class="btn" id="export">Export collection (JSON)</button>
-      <button class="btn" id="reload">Reload from repo</button>
+      <button class="btn" id="reload">Reload</button>
       <button class="btn" id="clear">Clear cached photos on this phone</button>
     </section>`;
 
-  $('#ghForm', el).addEventListener('submit', async (e) => {
+  $('#pwForm', el).addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const next = {
-      owner: fd.get('owner').trim(),
-      repo: fd.get('repo').trim(),
-      branch: fd.get('branch').trim() || 'main',
-      token: fd.get('token').trim() || s.token,
-    };
-    if (!next.owner || !next.repo || !next.token) return toast('Owner, repository and token are all needed.', 'error');
-    await busy(e.submitter, () => new GitHubRepo(next).verify(), 'Checking…');
-    store.saveSettings(next);
-    toast('Connected');
-    await store.load();
-    renderSettings(el);
+    await busy(e.submitter, () => store.changePassword(e.target.password.value), 'Saving…');
+    e.target.reset();
+    toast('Password changed');
   });
-  $('#forget', el)?.addEventListener('click', async () => {
-    const { token, ...rest } = store.getSettings();
-    store.saveSettings(rest);
-    await store.load();
-    renderSettings(el);
+  $('#signOut', el).addEventListener('click', async (e) => {
+    await busy(e.target, () => store.signOut(), 'Signing out…');
+    location.hash = '#/';
   });
   $('#runNow', el).addEventListener('click', async (e) => {
-    await busy(e.target, () => store.repo().dispatchWorkflow(), 'Starting…');
-    toast('Price update started. It takes about a minute; then tap “Reload from repo”.');
+    const st = await busy(e.target, () => store.refreshMyPrices(), 'Updating…');
+    toast(`Prices updated for ${st.ok} card${st.ok === 1 ? '' : 's'}${st.failed ? ` (${st.failed} not found)` : ''}.`);
   });
   $('#export', el).addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(store.state.collection, null, 2)], { type: 'application/json' });
@@ -883,12 +882,75 @@ function renderSettings(el) {
     await store.clearLocalData();
     toast('Cleared');
   });
+
+  // Cards saved by the older GitHub-file version of the app, still next to it on the site.
+  store.legacyAvailable().then((n) => {
+    const p = $('#legacyPanel', el);
+    if (!n || !p) return;
+    p.hidden = false;
+    p.innerHTML = `
+      <h2>Move in your old collection</h2>
+      <p class="muted small">This app used to save cards as files on its website. ${plural(n, 'card')} from there can be copied
+        into <b>this</b> account, with their photos, collections and value history. Only do this on the account
+        they belong to.</p>
+      <button class="btn primary" id="importOld">Copy ${plural(n, 'card')} into my account</button>
+      <p class="muted small" id="importMsg"></p>`;
+    $('#importOld', p).addEventListener('click', async (e) => {
+      if (!confirm(`Copy ${plural(n, 'card')} into the account “${u?.username}”?`)) return;
+      const msg = $('#importMsg', p);
+      const r = await busy(e.target, () => store.importLegacy((d, total) => (msg.textContent = `Photos ${d} of ${total}…`)), 'Copying…');
+      msg.textContent = `Done: ${plural(r.items, 'card')}, ${plural(r.collections, 'collection')}, ${plural(r.days, 'day')} of history${r.missing ? ` (${r.missing} photos not found)` : ''}.`;
+      toast('Collection moved in');
+    });
+  });
 }
 
-// On https://<owner>.github.io/<repo>/ we can prefill both fields.
-const guessOwner = () => (location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '');
-const guessRepo = () => (location.hostname.endsWith('.github.io') ? location.pathname.split('/')[1] || '' : '');
+// ---------------------------------------------------------------- sign in
 
+let authMode = 'signin';
+
+function renderSignIn(el) {
+  document.body.classList.add('signed-out');
+  if (!store.configured) {
+    el.innerHTML = `<section class="auth"><h1>Master Setter</h1><p class="muted">This copy of the app isn’t connected to a database yet:
+      put the project URL and publishable key in <code>js/config.js</code>.</p></section>`;
+    return;
+  }
+  const up = authMode === 'signup';
+  el.innerHTML = `
+    <section class="auth">
+      <img class="auth-icon" src="icons/icon-192.png" alt="">
+      <h1>Master Setter</h1>
+      <p class="muted">Scan your Pokémon cards, complete master sets and watch what your collection is worth. Every account is private.</p>
+      <div class="seg-control" role="radiogroup" aria-label="Sign in or create an account">
+        <label class="seg-opt"><input type="radio" name="mode" value="signin" ${up ? '' : 'checked'}><span>Sign in</span></label>
+        <label class="seg-opt"><input type="radio" name="mode" value="signup" ${up ? 'checked' : ''}><span>Create account</span></label>
+      </div>
+      <form id="authForm" class="form">
+        ${up ? `<label>Username<input name="username" required autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="nickname" pattern="[A-Za-z0-9_.\\-]{3,24}" placeholder="3–24 letters or numbers"></label>` : ''}
+        <label>Email<input name="email" type="email" required autocapitalize="off" autocomplete="email"></label>
+        <label>Password<input name="password" type="password" required minlength="${up ? 8 : 1}" autocomplete="${up ? 'new-password' : 'current-password'}"${up ? ' placeholder="At least 8 characters"' : ''}></label>
+        <button class="btn primary" type="submit">${up ? 'Create account' : 'Sign in'}</button>
+      </form>
+      ${up ? '' : `<p class="muted small">Forgot your password? Ask whoever runs this app to reset it for you.</p>`}
+      ${store.state.error && store.state.origin !== 'signed-out' ? `<p class="error-text small">${esc(store.state.error)}</p>` : ''}
+    </section>`;
+  $$('input[name=mode]', el).forEach((r) =>
+    r.addEventListener('change', () => {
+      authMode = r.value;
+      renderSignIn(el);
+    }),
+  );
+  $('#authForm', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const creds = { email: f.email.value.trim(), password: f.password.value };
+    await busy(e.submitter, () => (up ? store.signUp({ ...creds, username: f.username.value.trim() }) : store.signIn(creds)), up ? 'Creating…' : 'Signing in…');
+    toast(up ? `Welcome, ${store.state.user?.username}!` : 'Signed in');
+    location.hash = '#/';
+    route();
+  });
+}
 // ---------------------------------------------------------------- boot
 
 window.addEventListener('unhandledrejection', (e) => {

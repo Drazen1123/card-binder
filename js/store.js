@@ -1,20 +1,26 @@
-// App state: the three data files, where they come from, and how to save.
+// App state: who is signed in, their cards, prices and value history, and how to save.
 //
-//   data/collection.json  - your items.            Written only by the app.
-//   data/prices.json      - latest card prices.    Written only by the daily Action.
-//   data/history.json     - one snapshot per day.  Written only by the daily Action.
-//   data/photos/*.jpg     - your photos.           Written only by the app.
+// Everything is kept in a Supabase project (see js/config.js and supabase/schema.sql):
+//   items, collections  - your cards and sub-collections, one row each.  Written by the app.
+//   snapshots           - one value snapshot per day, for the charts.   Written by the daily job.
+//   prices              - latest price of every card anyone owns.      Written by the daily job.
+//   photos (storage)    - <your user id>/photos/<item id>.jpg.          Written by the app.
+// The database only ever hands you your own rows, so friends can share one app and one
+// project without seeing each other's collections.
 //
-// One writer per file is the whole conflict strategy: the phone and the cron job never
-// edit the same file, so neither can clobber the other.
+// The rest of the app sees the same shapes as before: state.collection = { items, collections },
+// state.prices = { cards, updatedAt }, state.history = { snapshots }.
 
-import { GitHubRepo, blobToBase64 } from './github.js';
-import { summarize, mainOf, todayISO, UNSORTED } from './pricing.js';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { summarize, mainOf, todayISO, cardKey, refreshPrices, UNSORTED } from './pricing.js';
 
-const SETTINGS_KEY = 'binder.settings';
-const CACHE_KEY = 'binder.cache';
-const PHOTO_CACHE = 'binder-photos-v1';
-export const DATA_DIR = 'data';
+const CACHE_KEY = 'binder.cache2';
+const PHOTO_CACHE = 'binder-photos-v2';
+const BUCKET = 'photos';
+
+export const configured = !!(SUPABASE_URL && SUPABASE_KEY);
+export const sb = configured ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
 
 const empty = () => ({
   collection: { version: 2, items: [], collections: [] },
@@ -24,8 +30,9 @@ const empty = () => ({
 
 export const state = {
   ...empty(),
+  user: null, // { id, email, username }
   loaded: false,
-  origin: 'none', // 'github' | 'pages' | 'cache'
+  origin: 'none', // 'db' | 'cache' | 'signed-out' | 'not-configured'
   error: null,
 };
 
@@ -33,73 +40,137 @@ const listeners = new Set();
 export const onChange = (fn) => listeners.add(fn);
 const emit = () => listeners.forEach((fn) => fn());
 
-// ---------------------------------------------------------------- settings
+export const signedIn = () => !!state.user;
+export const canSave = () => signedIn();
 
-export function getSettings() {
-  try {
-    return { branch: 'main', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
-  } catch {
-    return { branch: 'main' };
+const uidOrThrow = () => {
+  if (!state.user) throw new Error('Sign in to save changes.');
+  return state.user.id;
+};
+const check = ({ data, error }) => {
+  if (error) throw new Error(error.message || String(error));
+  return data;
+};
+
+// ---------------------------------------------------------------- accounts
+
+export const USERNAME_RULE = /^[A-Za-z0-9_.-]{3,24}$/;
+
+const friendly = (msg = '') =>
+  /invalid login/i.test(msg) ? 'Wrong email or password.'
+  : /already registered|already exists/i.test(msg) ? 'There is already an account with that email. Sign in instead.'
+  : /password should be|weak/i.test(msg) ? 'Pick a longer password (at least 8 characters).'
+  : /rate limit/i.test(msg) ? 'Too many tries. Wait a minute and try again.'
+  : msg;
+
+export async function signUp({ username, email, password }) {
+  if (!USERNAME_RULE.test(username)) throw new Error('Usernames are 3–24 letters, numbers, dots, dashes or underscores.');
+  if (password.length < 8) throw new Error(friendly('Password should be at least 8'));
+  const free = check(await sb.rpc('username_available', { name: username }));
+  if (!free) throw new Error('That username is taken. Try another.');
+  const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
+  if (error) throw new Error(friendly(error.message));
+  if (!data.session) throw new Error('Account made. Confirm it from the email Supabase sent, then sign in.');
+  await load();
+}
+
+export async function signIn({ email, password }) {
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(friendly(error.message));
+  await load();
+}
+
+export async function signOut() {
+  await sb.auth.signOut();
+  localStorage.removeItem(CACHE_KEY);
+  await clearLocalData();
+  Object.assign(state, empty(), { user: null, origin: 'signed-out' });
+  emit();
+}
+
+export async function changePassword(password) {
+  if (password.length < 8) throw new Error(friendly('Password should be at least 8'));
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw new Error(friendly(error.message));
+}
+
+// Sign-in in another tab, a token refresh that failed, etc.
+sb?.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT' && state.user) {
+    Object.assign(state, empty(), { user: null, origin: 'signed-out' });
+    emit();
+  } else if (event === 'SIGNED_IN' && session?.user && state.loaded && state.user?.id !== session.user.id) {
+    setTimeout(load); // never call the client from inside its own callback
   }
-}
-export function saveSettings(s) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-}
-export function repo() {
-  const s = getSettings();
-  return s.owner && s.repo && s.token ? new GitHubRepo(s) : null;
-}
-export const canSave = () => !!repo();
+});
 
 // ---------------------------------------------------------------- loading
 
-/**
- * With a token: read straight from the repo via the API (always the latest commit).
- * Without one: read the copies GitHub Pages serves next to the app (read-only, can lag a
- * few minutes behind). Either way, keep a copy in localStorage so the app opens offline.
- */
-export async function load() {
-  const gh = repo();
+/** Every row of a query, past the 1000-row page the API returns at most. */
+async function selectAll(build) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const rows = check(await build().range(from, from + 999));
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+
+const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
+async function loadPrices(items) {
+  const keys = [...new Set(items.filter((i) => i.type === 'raw' && i.cardId).map(cardKey))];
+  const cards = {};
+  await Promise.all(
+    chunks(keys, 100).map(async (part) => {
+      for (const r of check(await sb.from('prices').select('card_key, data').in('card_key', part))) cards[r.card_key] = r.data;
+    }),
+  );
+  const meta = check(await sb.from('meta').select('data').eq('key', 'prices').maybeSingle());
+  return { ...(meta?.data || {}), cards };
+}
+
+const cacheKey = () => `${CACHE_KEY}:${state.user?.id}`;
+const saveCache = () => {
   try {
-    let data;
-    if (gh) {
-      const [collection, prices, history] = await Promise.all([
-        gh.readJSON(`${DATA_DIR}/collection.json`, empty().collection),
-        gh.readJSON(`${DATA_DIR}/prices.json`, empty().prices),
-        gh.readJSON(`${DATA_DIR}/history.json`, empty().history),
-      ]);
-      data = { collection, prices, history };
-      state.origin = 'github';
-    } else {
-      const get = (f, fb) =>
-        fetch(`${DATA_DIR}/${f}?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : fb)).catch(() => fb);
-      const e = empty();
-      const [collection, prices, history] = await Promise.all([
-        get('collection.json', e.collection),
-        get('prices.json', e.prices),
-        get('history.json', e.history),
-      ]);
-      data = { collection, prices, history };
-      state.origin = 'pages';
+    localStorage.setItem(cacheKey(), JSON.stringify({ collection: state.collection, prices: state.prices, history: state.history }));
+  } catch {}
+};
+
+/** Who is signed in, then all of their data. Falls back to the last copy on this phone when offline. */
+export async function load() {
+  if (!configured) {
+    Object.assign(state, { loaded: true, origin: 'not-configured' });
+    return emit();
+  }
+  try {
+    const { data } = await sb.auth.getSession();
+    const u = data.session?.user;
+    if (!u) {
+      Object.assign(state, empty(), { user: null, loaded: true, origin: 'signed-out', error: null });
+      return emit();
     }
-    Object.assign(state, normalize(data), { error: null });
-    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    state.user = { id: u.id, email: u.email, username: state.user?.id === u.id ? state.user.username : u.user_metadata?.username || '' };
+    const [itemRows, colRows, snapRows, profile] = await Promise.all([
+      selectAll(() => sb.from('items').select('data').order('id')),
+      selectAll(() => sb.from('collections').select('data').order('id')),
+      selectAll(() => sb.from('snapshots').select('date, data').order('date')),
+      sb.from('profiles').select('username').eq('user_id', u.id).maybeSingle().then(check),
+    ]);
+    if (profile?.username) state.user.username = profile.username;
+    const items = itemRows.map((r) => r.data);
+    state.collection = { version: 2, items, collections: colRows.map((r) => r.data) };
+    state.history = { version: 1, snapshots: snapRows.map((r) => ({ ...r.data, date: r.date })) };
+    state.prices = await loadPrices(items);
+    Object.assign(state, { origin: 'db', error: null });
+    saveCache();
   } catch (err) {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) Object.assign(state, normalize(JSON.parse(cached)), { origin: 'cache' });
+    const cached = state.user && localStorage.getItem(cacheKey());
+    if (cached) Object.assign(state, JSON.parse(cached), { origin: 'cache' });
     state.error = err.message;
   }
   state.loaded = true;
   emit();
-}
-
-function normalize(d) {
-  const e = empty();
-  return {
-    collection: { ...e.collection, ...(d.collection || {}), items: d.collection?.items || [], collections: d.collection?.collections || [] },
-    prices: { ...e.prices, ...(d.prices || {}), cards: d.prices?.cards || {} },
-    history: { ...e.history, ...(d.history || {}), snapshots: d.history?.snapshots || [] },
-  };
 }
 
 // ---------------------------------------------------------------- derived values
@@ -144,148 +215,157 @@ export function series(groupId) {
 
 // ---------------------------------------------------------------- writing
 
-function requireRepo() {
-  const gh = repo();
-  if (!gh) throw new Error('Connect your GitHub repository in Settings to save changes.');
-  return gh;
+const now = () => new Date().toISOString();
+
+async function putRows(table, list) {
+  const uid = uidOrThrow();
+  for (const part of chunks(list, 200)) {
+    check(await sb.from(table).upsert(part.map((d) => ({ user_id: uid, id: d.id, data: d, updated_at: now() })), { onConflict: 'user_id,id' }));
+  }
 }
 
-/**
- * Every change is a function of the *latest* collection.json, re-applied if the price job
- * (or another phone) committed in between, so nothing is lost to a race.
- * mutateItems(items) -> items, mutateCols(collections) -> collections.
- */
-async function commitCollection(message, mutateItems, extraFiles = [], mutateCols = (c) => c) {
-  const gh = requireRepo();
-  const { value } = await gh.commitJSON({
-    path: `${DATA_DIR}/collection.json`,
-    fallback: empty().collection,
-    extraFiles,
-    message,
-    mutate: (col) => ({ ...col, version: 2, items: mutateItems(col.items || []), collections: mutateCols(col.collections || []) }),
-  });
-  state.collection = value;
-  localStorage.setItem(CACHE_KEY, JSON.stringify({ collection: value, prices: state.prices, history: state.history }));
+async function dropRows(table, ids) {
+  const uid = uidOrThrow();
+  for (const part of chunks(ids, 100)) check(await sb.from(table).delete().eq('user_id', uid).in('id', part));
+}
+
+/** Apply a change to the in-memory copy, then show it. */
+function applyLocal(mutateItems = (l) => l, mutateCols = (c) => c) {
+  state.collection = { ...state.collection, items: mutateItems(items()), collections: mutateCols(collections()) };
+  saveCache();
   emit();
 }
 
-async function photoFiles(item, photos) {
-  if (!photos?.full) return [];
-  item.photo = `photos/${item.id}.jpg`;
-  item.thumb = `photos/${item.id}.thumb.jpg`;
-  rememberPhoto(item.photo, photos.full);
-  rememberPhoto(item.thumb, photos.thumb);
-  return [
-    { path: `${DATA_DIR}/${item.photo}`, base64: await blobToBase64(photos.full) },
-    { path: `${DATA_DIR}/${item.thumb}`, base64: await blobToBase64(photos.thumb) },
-  ];
+const storagePath = (path) => `${uidOrThrow()}/${path}`;
+
+async function uploadPhoto(path, blob) {
+  check(await sb.storage.from(BUCKET).upload(storagePath(path), blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' }));
+}
+
+async function removePhotos(paths) {
+  const list = paths.filter(Boolean).map(storagePath);
+  if (list.length) await sb.storage.from(BUCKET).remove(list).catch(() => {}); // a leftover photo is harmless
 }
 
 export async function addItem(item, photos) {
   return addItems([{ item, photos }]);
 }
 
-/** Several items (and their photos) in one commit: the scanner saves in batches. */
+/** Several items (and their photos) at once: the scanner saves in batches. */
 export async function addItems(entries) {
   if (!entries.length) return;
-  const files = [];
-  const now = new Date().toISOString();
+  uidOrThrow();
+  const at = now();
   for (const { item, photos } of entries) {
-    item.addedAt ||= now;
-    files.push(...(await photoFiles(item, photos)));
+    item.addedAt ||= at;
+    if (!photos?.full) continue;
+    item.photo = `photos/${item.id}.jpg`;
+    item.thumb = `photos/${item.id}.thumb.jpg`;
+    rememberPhoto(item.photo, photos.full);
+    rememberPhoto(item.thumb, photos.thumb);
+    await Promise.all([uploadPhoto(item.photo, photos.full), uploadPhoto(item.thumb, photos.thumb)]);
   }
   const added = entries.map((e) => e.item);
+  await putRows('items', added);
   const ids = new Set(added.map((i) => i.id));
-  const msg = added.length === 1 ? `Add ${added[0].type}: ${added[0].name}` : `Add ${added.length} cards: ${added.map((i) => i.name).slice(0, 5).join(', ')}${added.length > 5 ? '…' : ''}`;
-  await commitCollection(msg, (list) => [...list.filter((i) => !ids.has(i.id)), ...added], files);
+  applyLocal((list) => [...list.filter((i) => !ids.has(i.id)), ...added]);
 }
 
 /**
- * Scanner test frame: the camera picture plus what the scanner made of it, saved to debug/
- * (one commit), so scanning problems can be reproduced on a computer. Keeps the last 30.
+ * Scanner test frame: the camera picture plus what the scanner made of it, saved next to your
+ * photos under debug/, so scanning problems can be looked at later.
  */
 export async function saveScanReport(jpeg, info) {
-  const gh = requireRepo();
-  const id = new Date().toISOString().replace(/[:.]/g, '-');
-  const path = `debug/scan-${id}.jpg`;
-  await gh.commitJSON({
-    path: 'debug/scans.json',
-    fallback: [],
-    message: 'Scanner test frame',
-    extraFiles: [{ path, base64: await blobToBase64(jpeg) }],
-    mutate: (list) => [...(Array.isArray(list) ? list : []), { at: new Date().toISOString(), image: path, ...info }].slice(-30),
-  });
+  const id = now().replace(/[:.]/g, '-');
+  await uploadPhoto(`debug/scan-${id}.jpg`, jpeg);
+  const json = new Blob([JSON.stringify({ at: now(), ...info }, null, 1)], { type: 'application/json' });
+  check(await sb.storage.from(BUCKET).upload(storagePath(`debug/scan-${id}.json`), json, { contentType: 'application/json', upsert: true }));
 }
 
 export async function moveItems(ids, collectionId) {
   const set = new Set(ids);
   const target = collectionId && collectionId !== UNSORTED ? collectionId : undefined;
-  await commitCollection(`Move ${ids.length} item${ids.length === 1 ? '' : 's'}`, (list) =>
-    list.map((i) => {
-      if (!set.has(i.id)) return i;
+  const moved = items()
+    .filter((i) => set.has(i.id))
+    .map((i) => {
       const { collectionId: _, ...rest } = i;
       return target ? { ...rest, collectionId: target } : rest;
-    }),
-  );
+    });
+  await putRows('items', moved);
+  const byId = new Map(moved.map((i) => [i.id, i]));
+  applyLocal((list) => list.map((i) => byId.get(i.id) || i));
+}
+
+export async function updateItem(id, patch) {
+  const it = findItem(id);
+  if (!it) throw new Error('That card is no longer in your collection.');
+  const next = { ...it, ...patch };
+  await putRows('items', [next]);
+  applyLocal((list) => list.map((i) => (i.id === id ? next : i)));
+}
+
+export async function deleteItem(id) {
+  const it = findItem(id);
+  await dropRows('items', [id]);
+  await removePhotos([it?.photo, it?.thumb]);
+  applyLocal((list) => list.filter((i) => i.id !== id));
 }
 
 // ---------------------------------------------------------------- sub-collections
 
 export async function createCollection(c) {
-  const col = { ...c, createdAt: new Date().toISOString() };
-  await commitCollection(`New collection: ${c.name}`, (l) => l, [], (cols) => [...cols, col]);
+  const col = { ...c, createdAt: now() };
+  await putRows('collections', [col]);
+  applyLocal(undefined, (cols) => [...cols, col]);
   return col;
 }
 
 export async function updateCollection(id, patch) {
-  await commitCollection(`Update collection: ${findCollection(id)?.name || id}`, (l) => l, [], (cols) =>
-    cols.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-  );
+  const next = { ...findCollection(id), ...patch };
+  await putRows('collections', [next]);
+  applyLocal(undefined, (cols) => cols.map((c) => (c.id === id ? next : c)));
 }
 
 /** Deletes a sub-collection. Its items either move to Unsorted or are deleted with their photos. */
 export async function deleteCollection(id, { deleteItems = false } = {}) {
   const members = items().filter((i) => i.collectionId === id);
-  const files = deleteItems
-    ? members.flatMap((it) => [it.photo, it.thumb]).filter(Boolean).map((p) => ({ path: `${DATA_DIR}/${p}`, delete: true }))
-    : [];
-  await commitCollection(
-    `Delete collection: ${findCollection(id)?.name || id}`,
-    (list) =>
-      deleteItems
-        ? list.filter((i) => i.collectionId !== id)
-        : list.map((i) => {
-            if (i.collectionId !== id) return i;
-            const { collectionId: _, ...rest } = i;
-            return rest;
-          }),
-    files,
+  if (deleteItems) {
+    await dropRows('items', members.map((i) => i.id));
+    await removePhotos(members.flatMap((i) => [i.photo, i.thumb]));
+  } else if (members.length) {
+    await moveItems(members.map((i) => i.id), UNSORTED);
+  }
+  await dropRows('collections', [id]);
+  applyLocal(
+    (list) => (deleteItems ? list.filter((i) => i.collectionId !== id) : list),
     (cols) => cols.filter((c) => c.id !== id),
   );
 }
 
-export async function updateItem(id, patch) {
-  const name = findItem(id)?.name || id;
-  await commitCollection(`Update ${name}`, (list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
-}
+// ---------------------------------------------------------------- prices
 
-export async function deleteItem(id) {
-  const it = findItem(id);
-  const files = [it?.photo, it?.thumb].filter(Boolean).map((p) => ({ path: `${DATA_DIR}/${p}`, delete: true }));
-  await commitCollection(`Remove ${it?.name || id}`, (list) => list.filter((i) => i.id !== id), files);
+/**
+ * Re-price your own cards right now, on this phone. The daily job saves prices for everyone;
+ * this only refreshes what you see until then.
+ */
+export async function refreshMyPrices() {
+  const fresh = await refreshPrices(items(), state.prices, { concurrency: 6 });
+  state.prices = { ...state.prices, ...fresh, cards: { ...state.prices.cards, ...fresh.cards } };
+  saveCache();
+  emit();
+  return fresh.stats;
 }
 
 // ---------------------------------------------------------------- photos
 
-// Photos never change once written (a new photo gets a new id), so they can be cached
-// forever. With a private data repo they can't be plain <img src> URLs - they need the
-// token - so we fetch them once through the API and keep the bytes in Cache Storage.
+// Photos never change once written (a new photo gets a new id), so they are fetched once
+// (they're private: it takes your sign-in) and kept on the phone in Cache Storage.
 const urlCache = new Map();
 
 async function rememberPhoto(path, blob) {
   try {
     const cache = await caches.open(PHOTO_CACHE);
-    await cache.put(`/__photo/${path}`, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
+    await cache.put(`/__photo/${state.user?.id}/${path}`, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
   } catch {}
   urlCache.set(path, URL.createObjectURL(blob));
 }
@@ -309,22 +389,17 @@ const throttle = (fn) =>
   });
 
 export async function photoURL(path) {
-  if (!path) return null;
+  if (!path || !state.user) return null;
   if (urlCache.has(path)) return urlCache.get(path);
-  const gh = repo();
-  if (!gh) return `${DATA_DIR}/${path}`; // public Pages copy
-  const key = `/__photo/${path}`;
+  const key = `/__photo/${state.user.id}/${path}`;
   try {
     const cache = await caches.open(PHOTO_CACHE);
-    let res = await cache.match(key);
-    if (!res) {
-      res = await throttle(() => gh.readRaw(`${DATA_DIR}/${path}`));
-      if (!res) return null;
-      const blob = await res.blob();
+    let blob = await (await cache.match(key))?.blob();
+    if (!blob) {
+      blob = await throttle(async () => check(await sb.storage.from(BUCKET).download(storagePath(path))));
       await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
-      res = new Response(blob);
     }
-    const url = URL.createObjectURL(await res.blob());
+    const url = URL.createObjectURL(blob);
     urlCache.set(path, url);
     return url;
   } catch {
@@ -333,7 +408,53 @@ export async function photoURL(path) {
 }
 
 export async function clearLocalData() {
-  localStorage.removeItem(CACHE_KEY);
+  for (const k of Object.keys(localStorage)) if (k.startsWith(CACHE_KEY)) localStorage.removeItem(k);
   await caches.delete(PHOTO_CACHE).catch(() => {});
+  await caches.delete('binder-photos-v1').catch(() => {});
   urlCache.clear();
+}
+
+// ---------------------------------------------------------------- moving in from the old GitHub files
+
+// Before accounts, the collection was saved as files in the app's GitHub repository
+// (data/collection.json, data/history.json, data/photos/). This copies them into your
+// account. Running it twice is harmless: rows and photos are overwritten, not duplicated.
+
+export async function legacyAvailable() {
+  try {
+    const r = await fetch(`data/collection.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return 0;
+    return (await r.json()).items?.length || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function importLegacy(onProgress = () => {}) {
+  uidOrThrow();
+  const get = (f, fb) => fetch(`data/${f}?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : fb));
+  const [col, hist] = await Promise.all([get('collection.json', { items: [], collections: [] }), get('history.json', { snapshots: [] })]);
+  const list = col.items || [];
+  const photos = list.flatMap((i) => [i.photo, i.thumb]).filter(Boolean);
+  let done = 0;
+  let missing = 0;
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (photos.length) {
+        const p = photos.shift();
+        const r = await fetch(`data/${p}`).catch(() => null);
+        if (r?.ok) await uploadPhoto(p, await r.blob());
+        else missing++;
+        onProgress(++done, done + photos.length);
+      }
+    }),
+  );
+  await putRows('collections', col.collections || []);
+  await putRows('items', list);
+  const uid = uidOrThrow();
+  for (const part of chunks(hist.snapshots || [], 200)) {
+    check(await sb.from('snapshots').upsert(part.map(({ date, ...data }) => ({ user_id: uid, date, data })), { onConflict: 'user_id,date' }));
+  }
+  await load();
+  return { items: list.length, collections: (col.collections || []).length, days: (hist.snapshots || []).length, missing };
 }

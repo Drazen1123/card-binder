@@ -37,7 +37,7 @@ export function renderAdd(el, type) {
   const col = targetCollection();
   el.innerHTML = `
     <header class="page-head">${col ? `<a class="back" href="${backTo()}">‹ ${esc(col.name)}</a>` : ''}<h1>Add to ${col ? esc(col.name) : 'collection'}</h1></header>
-    ${store.canSave() ? '' : `<a class="banner" href="#/settings">Connect your GitHub repo first so items can be saved →</a>`}
+    ${store.canSave() ? '' : `<a class="banner" href="#/settings">Sign in first so items can be saved →</a>`}
     <div class="choices">
       <a class="choice primary" href="#/scan${col ? '/' + encodeURIComponent(col.id) : ''}"><b>Scan cards</b><span>Hold cards under the camera one after another. Each is recognised and added, no photo button.</span></a>
       <a class="choice" href="#/add/raw${colSuffix()}"><b>Raw card from a photo</b><span>Take or pick a photo, or search by name and number</span></a>

@@ -328,11 +328,11 @@ export function renderScan(el, colId) {
   }
 
   // "Not working? Send a test frame": saves what the camera sees, plus what the scanner made
-  // of it, to debug/ in the repo, so a problem can be reproduced on a computer.
+  // of it, to debug/ next to your photos, so a problem can be reproduced on a computer.
   $('#report', el).addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     if (!video.videoWidth) return toast('The camera isn’t running yet.', 'error');
-    if (!store.canSave()) return toast('Connect your GitHub repo in Settings first.', 'error');
+    if (!store.canSave()) return toast('Sign in first.', 'error');
     btn.disabled = true;
     btn.textContent = 'Sending…';
     try {
@@ -354,7 +354,7 @@ export function renderScan(el, colId) {
         status: statusEl.textContent,
         userAgent: navigator.userAgent,
       });
-      toast('Test frame saved to your repo (debug folder).');
+      toast('Test frame saved (debug folder of your photos).');
     } catch (err) {
       toast(`Couldn’t send it: ${err.message}`, 'error');
     } finally {
@@ -519,7 +519,7 @@ export function renderScan(el, colId) {
     const ready = pending.filter((p) => !p.saved && (all || Date.now() - p.at > SAVE_DELAY));
     if (!ready.length) return;
     if (!store.canSave()) {
-      toast('Connect your GitHub repo in Settings to save scanned cards.', 'error');
+      toast('Sign in to save scanned cards.', 'error');
       return;
     }
     saving = true;
