@@ -2876,6 +2876,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:48:14.609Z"
+  },
+  {
+   "id": "288c62387601",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-057",
+   "name": "Sandile",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "057",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/057/low.webp",
+   "variant": "reverse-holofoil",
+   "variantLabel": "Reverse Holo",
+   "finish": "reverse",
+   "marketPrice": 0.2,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:48:14.941Z"
   }
  ],
  "collections": [
