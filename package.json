@@ -1,0 +1,12 @@
+{
+  "name": "card-binder",
+  "private": true,
+  "type": "module",
+  "description": "Pokémon card collection tracker. No dependencies: the app is plain ES modules, the price job is plain Node.",
+  "scripts": {
+    "snapshot": "node scripts/snapshot.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
