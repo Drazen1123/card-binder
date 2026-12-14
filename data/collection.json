@@ -2306,6 +2306,25 @@
    "qty": 1,
    "collectionId": "213dfbc0091d",
    "addedAt": "2026-12-14T19:44:10.452Z"
+  },
+  {
+   "id": "260c2e6b31e5",
+   "type": "raw",
+   "source": "tcgdex",
+   "cardId": "sv10.5b-040",
+   "name": "Elgyem",
+   "setId": "sv10.5b",
+   "setName": "Black Bolt",
+   "number": "040",
+   "image": "https://assets.tcgdex.net/en/sv/sv10.5b/040/low.webp",
+   "variant": "pokeball-reverse-holofoil",
+   "variantLabel": "Poké Ball",
+   "finish": "pokeball",
+   "marketPrice": 0.26,
+   "condition": "NM",
+   "qty": 1,
+   "collectionId": "213dfbc0091d",
+   "addedAt": "2026-12-14T19:44:11.101Z"
   }
  ],
  "collections": [
