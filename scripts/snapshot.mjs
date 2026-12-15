@@ -2,7 +2,7 @@
 //
 //   1. read every account's cards and collections from the Supabase database
 //   2. fetch today's price of every raw card anyone owns, once per card
-//      (js/pricing.js - the same code the app runs)
+//      (js/pricing.js - the same code the app runs; Magic cards via js/mtg.js, Scryfall)
 //   3. save the prices (shared by everyone) and the time of this update
 //   4. record today's value snapshot for each account, for its charts
 //
@@ -91,13 +91,21 @@ await upsert('meta', [{ key: 'prices', data: { updatedAt: prices.updatedAt, eurU
 
 // ---------------------------------------------------------------- one snapshot per account
 
+// Pokémon and Magic are separate portfolios: the Pokémon one is stored at the top level of the
+// day's snapshot (as before Magic existed), the Magic one under `mtg`.
 const date = todayISO();
 const snaps = [];
+const isMtg = (x) => x.game === 'mtg';
+const part = (s) => ({ total: s.total, byType: s.byType, groups: s.groups, items: s.items });
 for (const [user_id, u] of users) {
   // A $0 day before the first card would make every chart start with a fake jump.
   if (!u.items.length) continue;
-  const s = summarize(u.items, prices, u.collections);
-  snaps.push({ user_id, date, data: { total: s.total, byType: s.byType, groups: s.groups, items: s.items } });
+  const data = {};
+  const pokemon = u.items.filter((i) => !isMtg(i));
+  const magic = u.items.filter(isMtg);
+  if (pokemon.length) Object.assign(data, part(summarize(pokemon, prices, u.collections.filter((c) => !isMtg(c)))));
+  if (magic.length) data.mtg = part(summarize(magic, prices, u.collections.filter(isMtg)));
+  snaps.push({ user_id, date, data });
 }
 await upsert('snapshots', snaps, 'user_id,date');
 console.log(`Snapshot ${date}: ${snaps.length} account(s) recorded.`);
