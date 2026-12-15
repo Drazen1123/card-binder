@@ -9,9 +9,11 @@ import * as store from './store.js';
 import { lineChart, segmentedBar } from './charts.js';
 import { CONDITIONS, CONDITION_LABELS, TYPE_LABELS, TYPES, itemValue, unitValue, getCard, getSets, UNSORTED, FINISH_LABELS, FINISH_SHORT, finishOf } from './pricing.js';
 import { $, $$, esc, money, timeAgo, toast, busy, uid } from './util.js';
-import { renderAdd } from './add.js';
+import { renderAdd, setLogoUrl } from './add.js';
 import { renderScan } from './scan.js';
-import { getChecklist, progress } from './sets.js';
+import { checklistFor, progress } from './sets.js';
+import { game, isMtg, GAME_LABELS } from './game.js';
+import { getMtgSets, largeImage } from './mtg.js';
 
 const view = $('#view');
 const TYPE_COLOR = { raw: 'var(--series-1)', graded: 'var(--series-2)', sealed: 'var(--series-3)' };
@@ -68,6 +70,28 @@ store.onChange(() => {
 // ---------------------------------------------------------------- shared bits
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+/** The big version of a card image: TCGdex "/low." -> "/high.", Scryfall "/small/" -> "/large/". */
+const bigImage = (url) => largeImage(String(url || '').replace('/low.', '/high.'));
+
+// ---------------------------------------------------------------- Pokémon / Magic switch
+
+function gameSwitchHTML() {
+  return `<div class="seg-control game-switch" role="radiogroup" aria-label="Which cards to show">
+    ${Object.entries(GAME_LABELS)
+      .map(([g, l]) => `<label class="seg-opt"><input type="radio" name="game" value="${g}" ${game() === g ? 'checked' : ''}><span>${l}</span></label>`)
+      .join('')}
+  </div>`;
+}
+function bindGameSwitch(root) {
+  $$('input[name=game]', root).forEach((r) =>
+    r.addEventListener('change', () => {
+      inCol = 'all';
+      query = '';
+      store.switchGame(r.value);
+      route();
+    }),
+  );
+}
 
 function subtitle(it) {
   if (it.type === 'raw') return `${it.setName || ''} · ${it.number ? '#' + it.number + ' · ' : ''}${it.condition}`;
@@ -91,7 +115,7 @@ function rowHTML(it) {
 
 function tileHTML(it) {
   const prices = store.state.prices;
-  const variant = it.type === 'raw' && it.finish && it.finish !== 'normal' && it.finish !== 'holo' ? ` · ${FINISH_SHORT[it.finish]}` : '';
+  const variant = it.type === 'raw' && it.finish && it.finish !== 'normal' && it.finish !== 'holo' && it.finish !== 'nonfoil' ? ` · ${FINISH_SHORT[it.finish] || ''}` : '';
   return `<a class="tile" href="#/item/${encodeURIComponent(it.id)}">
     <div class="tile-img"><img alt="" loading="lazy" ${thumbAttrs(it)}>${Number(it.qty) > 1 ? `<span class="badge">×${it.qty}</span>` : ''}${
       it.type !== 'raw' ? `<span class="badge left">${it.type === 'graded' ? esc((it.grader || 'PSA') + ' ' + it.grade) : 'Sealed'}</span>` : ''
@@ -129,7 +153,7 @@ function hydrateProgress(root) {
     const c = store.findCollection(span.dataset.progress);
     if (!c?.setId) return;
     try {
-      const p = progress(await getChecklist(c.setId), c, store.items());
+      const p = progress(await checklistFor(c), c, store.items());
       span.textContent = `${p.have}/${p.need} · ${Math.round(p.pct * 100)}%`;
     } catch {}
   });
@@ -182,15 +206,19 @@ function renderHome(el) {
       }
     </section>`;
 
+  const sw = gameSwitchHTML();
   if (!items.length) {
-    el.innerHTML = `${banner}
+    el.innerHTML = `${banner}${sw}
       <section class="empty">
-        <h1>Your binder is empty</h1>
-        <p>Hold cards under the camera one after another: each is recognised, added and priced every day.</p>
+        <h1>${isMtg() ? 'No Magic cards yet' : 'Your binder is empty'}</h1>
+        <p>Hold cards under the camera one after another: each is recognised, added and priced every day.${
+          isMtg() ? ' This Magic portfolio is separate from your Pokémon one.' : ''
+        }</p>
         <a class="btn primary" href="#/scan">Scan cards</a>
         <a class="btn" href="#/add">Other ways to add</a>
       </section>
       ${colPanel}`;
+    bindGameSwitch(el);
     hydrateProgress(el);
     return;
   }
@@ -198,9 +226,9 @@ function renderHome(el) {
   const top = [...included].sort((a, b) => itemValue(b, store.state.prices) - itemValue(a, store.state.prices)).slice(0, 5);
   const updated = store.state.prices.updatedAt;
 
-  el.innerHTML = `${banner}
+  el.innerHTML = `${banner}${sw}
     <section class="hero">
-      <div class="label">Portfolio value</div>
+      <div class="label">${isMtg() ? 'Magic portfolio value' : 'Portfolio value'}</div>
       <div class="hero-value">${money(sum.total)}</div>
       ${delta}
       <div class="sub">${plural(included.length, 'item')}${leftOut ? ` · ${leftOut} left out` : ''} · prices ${updated ? 'updated ' + timeAgo(updated) : 'from when each card was added'}</div>
@@ -245,6 +273,7 @@ function renderHome(el) {
       <a class="link-more" href="#/collection">See all ${items.length} →</a>
     </section>`;
 
+  bindGameSwitch(el);
   $$('[data-range]', el).forEach((b) =>
     b.addEventListener('click', () => {
       range = b.dataset.range;
@@ -309,8 +338,8 @@ function renderCollection(el) {
   sortItems(list);
   const total = list.reduce((s, i) => s + itemValue(i, prices), 0);
 
-  el.innerHTML = `
-    <header class="page-head"><h1>Cards</h1><span class="muted">${list.length} · ${money(total)}</span></header>
+  el.innerHTML = `${gameSwitchHTML()}
+    <header class="page-head"><h1>${isMtg() ? 'Magic cards' : 'Cards'}</h1><span class="muted">${list.length} · ${money(total)}</span></header>
     <div class="col-strip" role="list" aria-label="Collections">
       ${cols
         .map(
@@ -352,6 +381,7 @@ function renderCollection(el) {
         : `<p class="muted center">Nothing here yet. <a href="#/scan">Scan some cards</a>.</p>`
     }`;
 
+  bindGameSwitch(el);
   $$('[data-filter]', el).forEach((b) =>
     b.addEventListener('click', () => {
       filter = b.dataset.filter;
@@ -386,10 +416,10 @@ function setPicker(form, el, onPick) {
     const q = form.set.value.trim().toLowerCase();
     const box = $('#setList', el);
     if (q.length < 2) return (box.innerHTML = '');
-    const sets = await getSets().catch(() => []);
+    const sets = await (isMtg() ? getMtgSets() : getSets()).catch(() => []);
     const hits = sets.filter((s) => s.name.toLowerCase().includes(q) || s.id.toLowerCase() === q).slice(-12).reverse();
     box.innerHTML = hits
-      .map((s, i) => `<button type="button" class="set-opt" data-i="${i}">${s.logo ? `<img src="${esc(s.logo)}.webp" alt="">` : ''}<span>${esc(s.name)} <span class="muted small">${s.cardCount?.total || ''} cards</span></span></button>`)
+      .map((s, i) => `<button type="button" class="set-opt" data-i="${i}">${setLogoUrl(s) ? `<img src="${esc(setLogoUrl(s))}" alt="">` : ''}<span>${esc(s.name)} <span class="muted small">${s.cardCount?.total || ''} cards</span></span></button>`)
       .join('');
     $$('.set-opt', box).forEach((b) =>
       b.addEventListener('click', () => {
@@ -402,23 +432,37 @@ function setPicker(form, el, onPick) {
   });
 }
 
+// Master-set options per game. Magic: foils, and the special versions (borderless, showcase,
+// extended art, promos), which make up half of a modern set.
+const MASTER_OPTIONS = {
+  pokemon: [
+    ['includeReverse', 'Count reverse holos', true],
+    ['includeBalls', 'Count Poké Ball &amp; Master Ball patterns (sets that have them)', true],
+    ['includeFirstEdition', 'Count 1st Edition (vintage sets)', false],
+  ],
+  mtg: [
+    ['includeFoil', 'Count foils', true],
+    ['includeSpecial', 'Count special versions (borderless, showcase, extended art, promos)', true],
+  ],
+};
+const optionOn = (c, [key, , dflt]) => (dflt ? c[key] !== false : !!c[key]);
+
 function renderNewCollection(el) {
   let set = null;
+  const mtg = isMtg();
   el.innerHTML = `
-    <header class="page-head"><a class="back" href="#/collection">‹ Cards</a><h1>New collection</h1></header>
+    <header class="page-head"><a class="back" href="#/collection">‹ Cards</a><h1>New ${mtg ? 'Magic ' : ''}collection</h1></header>
     ${store.canSave() ? '' : `<a class="banner" href="#/settings">Sign in first so collections can be saved →</a>`}
     <form id="ncForm" class="form panel">
       <div class="seg-control" role="radiogroup" aria-label="Kind of collection">
         <label class="seg-opt"><input type="radio" name="kind" value="custom" checked><span>Custom</span></label>
         <label class="seg-opt"><input type="radio" name="kind" value="master"><span>Master set</span></label>
       </div>
-      <p class="hint" id="kindHint">Any group you like: a binder, a deck, cards for trade, one Pokémon…</p>
+      <p class="hint" id="kindHint"></p>
       <div id="masterFields" hidden>
-        <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. Paldean Fates"></label>
+        <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. ${mtg ? 'Bloomburrow' : 'Paldean Fates'}"></label>
         <div id="setList" class="set-list"></div>
-        <label class="check"><input type="checkbox" name="includeReverse" checked> Count reverse holos</label>
-        <label class="check"><input type="checkbox" name="includeBalls" checked> Count Poké Ball &amp; Master Ball patterns (sets that have them)</label>
-        <label class="check"><input type="checkbox" name="includeFirstEdition"> Count 1st Edition (vintage sets)</label>
+        ${MASTER_OPTIONS[game()].map(([k, label, dflt]) => `<label class="check"><input type="checkbox" name="${k}" ${dflt ? 'checked' : ''}> ${label}</label>`).join('')}
       </div>
       <label>Name<input name="name" required autocapitalize="words" placeholder="Trade binder"></label>
       <label class="check"><input type="checkbox" name="excludeFromMain"> Leave out of main portfolio</label>
@@ -432,10 +476,15 @@ function renderNewCollection(el) {
     const master = f.kind.value === 'master';
     $('#masterFields', el).hidden = !master;
     $('#kindHint', el).textContent = master
-      ? 'Every card of one set in every version (normal, holo, reverse holo, Poké Ball and Master Ball patterns). Scanning only looks for cards from this set, and it shows what you’re missing.'
-      : 'Any group you like: a binder, a deck, cards for trade, one Pokémon…';
-    f.name.placeholder = master ? 'Paldean Fates master set' : 'Trade binder';
+      ? mtg
+        ? 'Every card of one set, non-foil and foil, special versions too if you like. Scanning only looks for cards from this set, and it shows what you’re missing.'
+        : 'Every card of one set in every version (normal, holo, reverse holo, Poké Ball and Master Ball patterns). Scanning only looks for cards from this set, and it shows what you’re missing.'
+      : mtg
+        ? 'Any group you like: a binder, a Commander deck, cards for trade…'
+        : 'Any group you like: a binder, a deck, cards for trade, one Pokémon…';
+    f.name.placeholder = master ? `${mtg ? 'Bloomburrow' : 'Paldean Fates'} master set` : 'Trade binder';
   };
+  syncKind();
   $$('input[name=kind]', el).forEach((r) => r.addEventListener('change', syncKind));
   setPicker(f, el, (s) => {
     set = s;
@@ -452,7 +501,12 @@ function renderNewCollection(el) {
       kind: master ? 'master' : 'custom',
       excludeFromMain: f.excludeFromMain.checked,
       ...(master
-        ? { setId: set.id, setName: set.name, setLogo: set.logo ? `${set.logo}.webp` : null, includeReverse: f.includeReverse.checked, includeBalls: f.includeBalls.checked, includeFirstEdition: f.includeFirstEdition.checked }
+        ? {
+            setId: set.id,
+            setName: set.name,
+            setLogo: setLogoUrl(set),
+            ...Object.fromEntries(MASTER_OPTIONS[game()].map(([k]) => [k, f[k].checked])),
+          }
         : {}),
     };
     await busy(e.submitter, () => store.createCollection(c));
@@ -518,9 +572,9 @@ function renderCol(el, id) {
         <label class="check"><input type="checkbox" name="excludeFromMain" ${c.excludeFromMain ? 'checked' : ''}> Leave out of main portfolio</label>
         ${
           master
-            ? `<label class="check"><input type="checkbox" name="includeReverse" ${c.includeReverse !== false ? 'checked' : ''}> Count reverse holos</label>
-               <label class="check"><input type="checkbox" name="includeBalls" ${c.includeBalls !== false ? 'checked' : ''}> Count Poké Ball &amp; Master Ball patterns</label>
-               <label class="check"><input type="checkbox" name="includeFirstEdition" ${c.includeFirstEdition ? 'checked' : ''}> Count 1st Edition</label>`
+            ? MASTER_OPTIONS[c.game === 'mtg' ? 'mtg' : 'pokemon']
+                .map((o) => `<label class="check"><input type="checkbox" name="${o[0]}" ${optionOn(c, o) ? 'checked' : ''}> ${o[1]}</label>`)
+                .join('')
             : ''
         }
         <button class="btn primary" type="submit">Save</button>
@@ -542,7 +596,7 @@ function renderCol(el, id) {
     e.preventDefault();
     const f = e.target;
     const patch = { name: f.name.value.trim(), excludeFromMain: f.excludeFromMain.checked };
-    if (master) Object.assign(patch, { includeReverse: f.includeReverse.checked, includeBalls: f.includeBalls.checked, includeFirstEdition: f.includeFirstEdition.checked });
+    if (master) Object.assign(patch, Object.fromEntries(MASTER_OPTIONS[c.game === 'mtg' ? 'mtg' : 'pokemon'].map(([k]) => [k, f[k].checked])));
     await busy(e.submitter, () => store.updateCollection(c.id, patch));
     toast('Saved');
   });
@@ -562,7 +616,7 @@ function renderCol(el, id) {
 async function renderMaster(panel, c) {
   let checklist;
   try {
-    checklist = await getChecklist(c.setId, (d, t) => {
+    checklist = await checklistFor(c, (d, t) => {
       panel.innerHTML = `<p class="muted">Loading the checklist… ${d} of ${t} cards (only the first time)</p>`;
     });
   } catch (e) {
@@ -628,7 +682,7 @@ async function renderMaster(panel, c) {
       <div class="sheet-head"><b>${esc(r.card.name)}</b> <span class="muted">#${esc(r.card.localId)} · ${esc(r.card.rarity || '')}</span>
         <button class="chip" data-close aria-label="Close">✕</button></div>
       <div class="sheet-body">
-        <img class="sheet-img" alt="" src="${esc((r.card.image || '').replace('/low.', '/high.'))}">
+        <img class="sheet-img" alt="" src="${esc(bigImage(r.card.image))}">
         <ul class="rows">${r.wanted
           .map(
             (f) => `<li class="finish-row"><div class="row-main"><div class="row-title">${FINISH_LABELS[f]}</div>
@@ -646,7 +700,8 @@ async function renderMaster(panel, c) {
         const item = {
           id: uid(),
           type: 'raw',
-          source: 'tcgdex',
+          source: c.game === 'mtg' ? 'scryfall' : 'tcgdex',
+          ...(c.game === 'mtg' ? { game: 'mtg' } : {}),
           cardId: r.card.id,
           name: r.card.name,
           setId: c.setId,
@@ -697,7 +752,7 @@ function renderItem(el, id) {
     facts.push(['Set', it.setName], ['Number', it.number], ['Variant', it.variantLabel || it.variant]);
     facts.push(['Condition', `${CONDITION_LABELS[it.condition]} (×${CONDITIONS[it.condition]})`]);
     facts.push(['Market (NM)', money(priceEntry?.variants?.[it.variant] ?? it.marketPrice)]);
-    facts.push(['Price source', `${it.source === 'ptcg' ? 'pokemontcg.io' : 'TCGdex'} · TCGplayer market${priceEntry?.stale ? ' (stale)' : ''}`]);
+    facts.push(['Price source', `${it.source === 'ptcg' ? 'pokemontcg.io' : it.source === 'scryfall' ? 'Scryfall' : 'TCGdex'} · TCGplayer market${priceEntry?.stale ? ' (stale)' : ''}`]);
   } else if (it.type === 'graded') {
     facts.push(['Grader', it.grader || 'PSA'], ['Grade', it.grade], ['Cert', it.cert]);
     if (it.setName) facts.push(['Set', it.setName]);
@@ -711,7 +766,7 @@ function renderItem(el, id) {
   el.innerHTML = `
     <header class="page-head"><a class="back" href="${col ? `#/col/${encodeURIComponent(col.id)}` : '#/collection'}">‹ ${col ? esc(col.name) : 'Cards'}</a></header>
     <div class="item-photo">
-      <img id="mainImg" alt="${esc(it.name)}" ${it.photo ? `data-photo="${esc(it.photo)}"` : it.image ? `src="${esc(it.image.replace('/low.', '/high.'))}"${it.type === 'sealed' ? ' class="logo"' : ''}` : ''}>
+      <img id="mainImg" alt="${esc(it.name)}" ${it.photo ? `data-photo="${esc(it.photo)}"` : it.image ? `src="${esc(bigImage(it.image))}"${it.type === 'sealed' ? ' class="logo"' : ''}` : ''}>
       ${it.photo && it.image ? `<button class="chip photo-toggle" id="toggleImg">Show official image</button>` : ''}
     </div>
     <h1 class="item-title">${esc(it.name)}</h1>
@@ -758,7 +813,7 @@ function renderItem(el, id) {
     let official = false;
     toggle.addEventListener('click', async () => {
       official = !official;
-      $('#mainImg', el).src = official ? it.image.replace('/low.', '/high.') : await store.photoURL(it.photo);
+      $('#mainImg', el).src = official ? bigImage(it.image) : await store.photoURL(it.photo);
       toggle.textContent = official ? 'Show my photo' : 'Show official image';
     });
   }
@@ -817,6 +872,12 @@ function renderSettings(el) {
   el.innerHTML = `
     <header class="page-head"><h1>Settings</h1></header>
     <section class="panel">
+      <h2>Cards</h2>
+      ${gameSwitchHTML()}
+      <p class="muted small">Pokémon and Magic are two separate portfolios, each with its own cards, collections, value
+        and chart. The scanner only looks for cards of the one switched on.</p>
+    </section>
+    <section class="panel">
       <h2>Account</h2>
       <p>Signed in as <b>${esc(u?.username || '')}</b> <span class="muted small">${esc(u?.email || '')}</span></p>
       <p class="muted small">Your cards, photos and history are private to this account. Friends can make their own
@@ -854,6 +915,7 @@ function renderSettings(el) {
       <button class="btn" id="clear">Clear cached photos on this phone</button>
     </section>`;
 
+  bindGameSwitch(el);
   $('#pwForm', el).addEventListener('submit', async (e) => {
     e.preventDefault();
     await busy(e.submitter, () => store.changePassword(e.target.password.value), 'Saving…');
@@ -921,7 +983,7 @@ function renderSignIn(el) {
     <section class="auth">
       <img class="auth-icon" src="icons/icon-192.png" alt="">
       <h1>Master Setter</h1>
-      <p class="muted">Scan your Pokémon cards, complete master sets and watch what your collection is worth. Every account is private.</p>
+      <p class="muted">Scan your Pokémon or Magic cards, complete master sets and watch what your collection is worth. Every account is private.</p>
       <div class="seg-control" role="radiogroup" aria-label="Sign in or create an account">
         <label class="seg-opt"><input type="radio" name="mode" value="signin" ${up ? '' : 'checked'}><span>Sign in</span></label>
         <label class="seg-opt"><input type="radio" name="mode" value="signup" ${up ? 'checked' : ''}><span>Create account</span></label>

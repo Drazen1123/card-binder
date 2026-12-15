@@ -6,6 +6,8 @@
 // implementation means the number on the phone and the number in the daily
 // history can never drift apart because of two copies of the maths.
 
+import { getMtgCard, priceMtgCards } from './mtg.js';
+
 export const CONDITIONS = { NM: 1.0, LP: 0.85, MP: 0.7, HP: 0.5, DMG: 0.3 };
 export const CONDITION_LABELS = {
   NM: 'Near Mint', LP: 'Lightly Played', MP: 'Moderately Played', HP: 'Heavily Played', DMG: 'Damaged',
@@ -329,6 +331,7 @@ function ptcgVariants(card) {
 
 /** Full card with its price variants. Returns null when the card does not exist. */
 export async function getCard(source, id, { apiKey } = {}) {
+  if (source === 'scryfall') return getMtgCard(id); // Magic: see mtg.js
   if (source === 'ptcg') {
     const headers = apiKey ? { 'X-Api-Key': apiKey } : undefined;
     const res = await getJSON(`${PTCG}/cards/${encodeURIComponent(id)}`, { headers });
@@ -385,12 +388,15 @@ export const itemValue = (item, prices) => round2(unitValue(item, prices) * (Num
 // ---------------------------------------------------------------- finishes (for master sets)
 
 export const FINISHES = ['normal', 'holo', 'reverse', 'pokeball', 'masterball', 'firstEdition'];
-export const FINISH_LABELS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', pokeball: 'Poké Ball', masterball: 'Master Ball', firstEdition: '1st Edition' };
-export const FINISH_SHORT = { normal: 'N', holo: 'H', reverse: 'R', pokeball: 'PB', masterball: 'MB', firstEdition: '1st' };
+// The last three are Magic's (mtg.js), whose price keys are the finish names themselves.
+export const FINISH_LABELS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', pokeball: 'Poké Ball', masterball: 'Master Ball', firstEdition: '1st Edition', nonfoil: 'Non-foil', foil: 'Foil', etched: 'Etched foil' };
+export const FINISH_SHORT = { normal: 'N', holo: 'H', reverse: 'R', pokeball: 'PB', masterball: 'MB', firstEdition: '1st', nonfoil: 'NF', foil: 'F', etched: 'E' };
 
 /** Which printing a price key describes: "reverse-holofoil" -> reverse, "pokeball-reverse-holofoil" -> pokeball. */
 export function finishOf(key = '') {
   const k = String(key).toLowerCase();
+  if (k === 'nonfoil' || k === 'foil' || k === 'etched') return k; // Magic
+
   if (/1st|first/.test(k)) return 'firstEdition';
   if (/master/.test(k)) return 'masterball';
   if (/poke/.test(k)) return 'pokeball';
@@ -479,10 +485,32 @@ async function pool(list, size, fn) {
  */
 export async function refreshPrices(items, prev = {}, { concurrency = 4, log = () => {}, apiKey } = {}) {
   const eurUsd = await getEurUsd();
-  const keys = [...new Set(items.filter((i) => i.type === 'raw' && i.cardId).map(cardKey))];
+  const all = [...new Set(items.filter((i) => i.type === 'raw' && i.cardId).map(cardKey))];
+  const keys = all.filter((k) => !k.startsWith('scryfall:'));
   const cards = {};
   let ok = 0;
   let failed = 0;
+  // Magic cards are priced 75 at a time (Scryfall asks clients not to send one request per card).
+  const mtgKeys = all.filter((k) => k.startsWith('scryfall:'));
+  if (mtgKeys.length) {
+    let got = {};
+    try {
+      got = await priceMtgCards(mtgKeys.map((k) => k.slice('scryfall:'.length)), eurUsd);
+    } catch (err) {
+      log(`! Scryfall: ${err.message}`);
+    }
+    for (const key of mtgKeys) {
+      const v = got[key.slice('scryfall:'.length)];
+      if (v) {
+        cards[key] = { updated: todayISO(), variants: v };
+        ok++;
+      } else {
+        failed++;
+        log(`! ${key}: no prices listed`);
+        if (prev.cards?.[key]) cards[key] = { ...prev.cards[key], stale: true };
+      }
+    }
+  }
   await pool(keys, concurrency, async (key) => {
     const [source, ...rest] = key.split(':');
     const id = rest.join(':');

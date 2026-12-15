@@ -136,6 +136,48 @@ export async function readCard(img, onStatus = () => {}, { quick = false } = {})
   };
 }
 
+// ---------------------------------------------------------------- Magic
+
+/**
+ * "MKM • EN", "0123 R", "123/280 C": the set code and collector number printed at the bottom
+ * left of Magic cards since 2019 (older cards have neither: then only the name is read).
+ */
+export function parseMtgInfo(text) {
+  const t = String(text || '').toUpperCase().replace(/[|]/g, '/');
+  // "MKM • EN": the dot is read as «, *, · ... or nothing
+  const set = t.match(/\b([A-Z0-9]{3,5})\s*[^A-Z0-9\s]{0,2}\s*(?:EN|EM|FN|EH)\b/)?.[1] || '';
+  // The number: "123/280 C" (2019-2022), "C 0123" (2023 on: rarity first, four digits).
+  const num =
+    t.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/) ||
+    t.match(/\b[CURMSLTP]\s+(\d{3,4})\b/) ||
+    t.match(/\b(\d{1,4})\s+[CURMSLTP]\b/) ||
+    t.match(/\b(\d{4})\b/);
+  return { set: /\d/.test(set) && !/[A-Z]/.test(set) ? '' : set.toLowerCase(), number: num ? String(Number(num[1])) : '' };
+}
+
+/** Cleans an OCR'd Magic title line down to the words of the name. */
+export function mtgNameFrom(text) {
+  const lines = String(text || '').split('\n').map((l) => l.replace(/[^A-Za-zÀ-ÿ ,'’\-]/g, ' ').replace(/\s+/g, ' ').trim());
+  const best = lines.sort((a, b) => b.replace(/[^A-Za-z]/g, '').length - a.replace(/[^A-Za-z]/g, '').length)[0] || '';
+  // drop stray one- or two-letter bits at the ends (mana symbols read as letters)
+  return best.replace(/^(?:\S{1,2} )+/, '').replace(/(?: \S{1,2})+$/, '').trim();
+}
+
+/** Reads a Magic card: the name (top left) and the set code and number (bottom left). */
+export async function readMtgCard(img, onStatus = () => {}) {
+  onStatus('Loading text recognition…');
+  const worker = await getWorker();
+  onStatus('Reading the name…');
+  // Generous strips: the outline found may be the card's edge or the inside of its black
+  // border (~4% in), and in a sleeve a little outside. The title bar, left of the mana cost:
+  const top = await recognize(worker, cropToCanvas(img, { top: 0, height: 0.11, left: 0.04, width: 0.7 }, 1400), '6');
+  const name = mtgNameFrom(top.text);
+  onStatus('Reading the set and number…');
+  const bottom = await recognize(worker, cropToCanvas(img, { top: 0.885, height: 0.115, left: 0, width: 0.52 }, 1600), '6');
+  const info = parseMtgInfo(bottom.text);
+  return { name, set: info.set, number: info.number, debug: { top: top.text, bottom: bottom.text } };
+}
+
 /** PSA cert numbers are 7-9 digits, printed on the slab label. */
 export async function readCert(img, onStatus = () => {}) {
   onStatus('Loading text recognition…');

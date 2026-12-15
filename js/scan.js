@@ -15,9 +15,11 @@
 import * as store from './store.js';
 import { analyzeFrame, scanCrops, sleeveBoxes, cropCard, sigDiff, MESSAGES } from './vision.js';
 import { drawRegion, fingerprint, rank, confident, withFingerprints } from './fingerprint.js';
-import { readCard, warmUp } from './ocr.js';
+import { readCard, readMtgCard, warmUp } from './ocr.js';
 import { findCandidates, getCard, getEurUsd, toUSD, CONDITIONS, FINISH_LABELS, finishOf, itemFinish, UNSORTED } from './pricing.js';
-import { getSet, getChecklist, wantedFinishes, rememberSet, recentSets } from './sets.js';
+import { setFor, checklistFor, wantedFinishes, rememberSet, recentSets } from './sets.js';
+import { findMtgCandidates } from './mtg.js';
+import { game as currentGame } from './game.js';
 import { toJpeg, drawScaled } from './image.js';
 import { $, $$, esc, money, uid, toast } from './util.js';
 
@@ -31,6 +33,10 @@ const COND_KEY = 'binder.scanCondition';
 const CHANGE = 42;
 
 export function renderScan(el, colId) {
+  // Pokémon or Magic, fixed while the scanner is open. Every reference picture comes from that
+  // game's own source (TCGdex or Scryfall), so a card of the other game can never be matched.
+  const G = currentGame();
+  const mtg = G === 'mtg';
   const col = colId && colId !== UNSORTED ? store.findCollection(colId) : null;
   const master = col?.kind === 'master' ? col : null;
   let target = col ? col.id : sessionStorage.getItem('binder.scanTarget') || UNSORTED;
@@ -96,8 +102,10 @@ export function renderScan(el, colId) {
 
   async function learnSet(setId, { primary = false } = {}) {
     try {
-      const set = await getSet(setId);
-      const cards = set.cards.filter((c) => c.image).map((c) => ({ source: 'tcgdex', ...c, setId: set.id, setName: set.name, number: c.localId }));
+      const set = await setFor(G, setId);
+      const cards = set.cards
+        .filter((c) => c.image)
+        .map((c) => ({ source: mtg ? 'scryfall' : 'tcgdex', ...c, setId: set.id, setName: set.name, number: c.localId }));
       if (primary) learning = { done: 0, total: cards.length };
       const withFp = await withFingerprints(cards, (d, t) => primary && (learning = { done: d, total: t }));
       if (!alive) return;
@@ -111,10 +119,10 @@ export function renderScan(el, colId) {
 
   if (master) {
     learnSet(master.setId, { primary: true });
-    getChecklist(master.setId).then((c) => (checklist = c)).catch(() => {});
+    checklistFor(master).then((c) => (checklist = c)).catch(() => {});
   } else {
     warmUp(); // start downloading the OCR engine now
-    recentSets().forEach((s) => learnSet(s));
+    recentSets(G).forEach((s) => learnSet(s));
   }
 
   // ---------------------------------------------------------------- OCR (free mode only)
@@ -122,11 +130,25 @@ export function renderScan(el, colId) {
   const ocr = { busy: false, tries: 0, last: 0, result: null, sig: null };
   const ocrPool = new Set();
 
-  async function runOcr(frameBox) {
+  // Magic: the name and the set code + number from the bottom left, looked up on Scryfall.
+  // The exact printing they name is preferred when same-named reprints look alike.
+  async function runMtgOcr(crop) {
+    const r = await readMtgCard(crop);
+    ocr.result = r;
+    if (!r.name && !(r.set && r.number)) return;
+    const cands = (await findMtgCandidates({ name: r.name, set: r.set, number: r.number }, { limit: 200, fuzzy: true }).catch(() => [])).filter((c) => c.image);
+    ocr.exactId = cands.find((c) => c.exact)?.id || ocr.exactId;
+    const withFp = await withFingerprints(cands);
+    withFp.forEach((c) => c.fp && ocrPool.add(c.id));
+    addToPool(withFp);
+  }
+
+  async function runOcr(frameBox, angle = 0) {
     ocr.busy = true;
     ocr.tries++;
     try {
-      const crop = cropCard(video, frameBox, 1000);
+      const crop = cropCard(video, frameBox, 1000, angle);
+      if (mtg) return await runMtgOcr(crop);
       const r = await readCard(crop, () => {}, { quick: true });
       ocr.result = r;
       if (!r.name && !r.number) return;
@@ -151,6 +173,7 @@ export function renderScan(el, colId) {
   function resetForNextCard() {
     ocr.tries = 0;
     ocr.result = null;
+    ocr.exactId = null;
     // Drop OCR guesses for the previous card so the pool stays small and relevant.
     for (const id of ocrPool) pool.delete(id);
     ocrPool.clear();
@@ -213,6 +236,17 @@ export function renderScan(el, colId) {
           best = confident(ranked);
         }
       }
+      // Magic reprints often share the artwork: when the printed set and number named one of
+      // the look-alikes, take that printing.
+      if (mtg && best && ocr.exactId && best.id !== ocr.exactId) {
+        const exact = ranked.find((r) => r.id === ocr.exactId);
+        if (exact && exact.name === best.name && exact.score - best.score < 12) best = exact;
+      } else if (mtg && best?.special) {
+        // No set and number read, and a promo or special version only just ahead of the
+        // regular printing with the same art: take the regular one, the far more common.
+        const regular = ranked.find((r) => r.name === best.name && r.special === false && r.score - best.score < 6);
+        if (regular) best = regular;
+      }
       last.ranked = ranked.slice(0, 5).map((r) => ({ id: r.id, name: r.name, score: +r.score.toFixed(1) }));
     }
 
@@ -234,6 +268,17 @@ export function renderScan(el, colId) {
     }
 
     if (best) {
+      // Magic, no set chosen: the same artwork is often printed in several sets (reprints,
+      // promos). Read the card once first, from the outline that matched: its name brings
+      // every printing into the comparison, its set code and number say which one it is.
+      if (mtg && !master && (ocr.busy || !ocr.tries)) {
+        if (!ocr.busy) {
+          const crop = crops[best.at];
+          ocr.sig = a.sig;
+          runOcr(crop.box, crop.angle);
+        }
+        return say('Reading the card…');
+      }
       streak = streak.id === best.id ? { id: best.id, n: streak.n + 1 } : { id: best.id, n: 1 };
       if (streak.n >= 2) {
         const crop = crops[best.at];
@@ -333,7 +378,8 @@ export function renderScan(el, colId) {
         top: last?.ranked || [],
         pool: pool.size,
         master: master?.setId || null,
-        ocr: ocr.result ? { name: ocr.result.name, number: ocr.result.number, total: ocr.result.total } : null,
+        game: G,
+        ocr: ocr.result ? { name: ocr.result.name, number: ocr.result.number, total: ocr.result.total, set: ocr.result.set } : null,
         status: statusEl.textContent,
         userAgent: navigator.userAgent,
       });
@@ -378,7 +424,7 @@ export function renderScan(el, colId) {
     const list = (card?.variants || [])
       .map((v) => ({ finish: finishOf(v.key), key: v.key, label: v.label, usd: toUSD(v.price, v.currency, rate) }))
       .sort((a, b) => rarity(a.key) - rarity(b.key));
-    return list.length ? list : [{ finish: 'normal', key: 'unknown', label: 'Unknown', usd: 0 }];
+    return list.length ? list : [{ finish: mtg ? 'nonfoil' : 'normal', key: 'unknown', label: 'Unknown', usd: 0 }];
   }
 
   async function accept(cand, ranked, photoCanvas) {
@@ -409,13 +455,14 @@ export function renderScan(el, colId) {
       marketPrice: v.usd,
       condition,
       qty: 1,
+      ...(mtg ? { game: 'mtg' } : {}),
       ...(master ? { collectionId: master.id } : target !== UNSORTED ? { collectionId: target } : {}),
     };
     const entry = { item, photos: { full, thumb }, at: Date.now(), saved: false, variants, alts: ranked.filter((r) => r.id !== cand.id).slice(0, 4) };
     pending.push(entry);
     session.push(entry);
     if (!master && cand.setId) {
-      rememberSet(cand.setId);
+      rememberSet(cand.setId, G);
       if (![...pool.values()].some((c) => c.setId === cand.setId && !ocrPool.has(c.id))) learnSet(cand.setId);
     }
     showResult(entry, note);

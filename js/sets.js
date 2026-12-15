@@ -8,6 +8,7 @@
 // phone: printings never change, and prices are refreshed when the copy is a week old.
 
 import { FINISHES, BALLS, ballVariants, finishOf, itemFinish, toUSD, getEurUsd, round2 } from './pricing.js';
+import { getMtgChecklist, wantedMtgFinishes } from './mtg.js';
 
 const TCGDEX = 'https://api.tcgdex.net/v2/en';
 const WEEK = 7 * 864e5;
@@ -143,8 +144,14 @@ export async function getChecklist(setId, onProgress = () => {}) {
   return { set, cards };
 }
 
+/** The checklist of a master-set collection, Pokémon (TCGdex) or Magic (Scryfall). */
+export const checklistFor = (col, onProgress) => (col.game === 'mtg' ? getMtgChecklist(col.setId) : getChecklist(col.setId, onProgress));
+/** A set's card list, for the scanner. */
+export const setFor = async (game, setId) => (game === 'mtg' ? (await getMtgChecklist(setId)).set : getSet(setId));
+
 /** Which printings count toward this master set, given the collection's options. */
 export function wantedFinishes(card, col) {
+  if (col.game === 'mtg') return wantedMtgFinishes(card, col);
   let f = card.finishes.filter((x) =>
     x === 'reverse' ? col.includeReverse !== false : x === 'firstEdition' ? !!col.includeFirstEdition : BALLS[x] ? col.includeBalls !== false : true,
   );
@@ -179,7 +186,7 @@ export function progress(checklist, col, items) {
     have += wanted.length - missing.length;
     for (const f of missing) toComplete += card.prices[f]?.usd || 0;
     return { card, wanted, owned, missing };
-  });
+  }).filter((r) => r.wanted.length); // a Magic set can leave out its special versions
   const setIds = new Set(checklist.cards.map((c) => c.id));
   const outside = mine.filter((i) => !setIds.has(i.cardId));
   return { rows, have, need, pct: need ? have / need : 0, toComplete: round2(toComplete), outside };
@@ -187,10 +194,12 @@ export function progress(checklist, col, items) {
 
 // ---------------------------------------------------------------- recently scanned sets
 
+// Kept per game, so the Pokémon scanner never loads Magic sets and the other way round.
 const RECENT_KEY = 'binder.recentSets';
-export const recentSets = () => lsGet(RECENT_KEY) || [];
-export function rememberSet(setId) {
+const recentKey = (game) => (game === 'mtg' ? `${RECENT_KEY}.mtg` : RECENT_KEY);
+export const recentSets = (game) => lsGet(recentKey(game)) || [];
+export function rememberSet(setId, game) {
   if (!setId) return;
-  const list = [setId, ...recentSets().filter((s) => s !== setId)].slice(0, 3);
-  lsSet(RECENT_KEY, list);
+  const list = [setId, ...recentSets(game).filter((s) => s !== setId)].slice(0, 3);
+  lsSet(recentKey(game), list);
 }

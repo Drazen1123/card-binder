@@ -11,7 +11,9 @@
 
 import * as store from './store.js';
 import { processPhoto } from './image.js';
-import { readCard, readCert, warmUp } from './ocr.js';
+import { readCard, readMtgCard, readCert, warmUp } from './ocr.js';
+import { isMtg } from './game.js';
+import { findMtgCandidates, parseSetNumber, getMtgSets, MTG_PRODUCT_TYPES } from './mtg.js';
 import { analyzeFrame, scanCrops, cropCard, CARD_RATIO } from './vision.js';
 import { fingerprint, rank, confident, withFingerprints } from './fingerprint.js';
 import { CONDITIONS, CONDITION_LABELS, findCandidates, getCard, getSets, getEurUsd, toUSD, parseCollectorNumber, round2, nameScore, finishOf } from './pricing.js';
@@ -42,7 +44,7 @@ export function renderAdd(el, type) {
       <a class="choice primary" href="#/scan${col ? '/' + encodeURIComponent(col.id) : ''}"><b>Scan cards</b><span>Hold cards under the camera one after another. Each is recognised and added, no photo button.</span></a>
       <a class="choice" href="#/add/raw${colSuffix()}"><b>Raw card from a photo</b><span>Take or pick a photo, or search by name and number</span></a>
       <a class="choice" href="#/add/graded${colSuffix()}"><b>PSA graded</b><span>Cert number and grade, your own price</span></a>
-      <a class="choice" href="#/add/sealed${colSuffix()}"><b>Sealed product</b><span>Boxes, ETBs, packs — set, type, quantity</span></a>
+      <a class="choice" href="#/add/sealed${colSuffix()}"><b>Sealed product</b><span>${isMtg() ? 'Booster boxes, bundles, Commander decks' : 'Boxes, ETBs, packs'} — set, type, quantity</span></a>
     </div>`;
 }
 
@@ -74,17 +76,18 @@ const photoField = (label) => `
 // ---------------------------------------------------------------- raw
 
 function addRaw(el) {
+  const mtg = isMtg(); // Magic searches Scryfall only, Pokémon TCGdex only
   let photos = null;
   let cardFps = null; // fingerprints of the card found in the photo
   warmUp();
   el.innerHTML = `
     <header class="page-head"><a class="back" href="${backTo()}">‹ Back</a><h1>Raw card</h1></header>
     ${photoField('Take a photo of the card')}
-    <p class="hint">Card flat, filling the frame, no glare on the name or the number at the bottom.</p>
+    <p class="hint">Card flat, filling the frame, no glare on the name or the ${mtg ? 'set code and number at the bottom left' : 'number at the bottom'}.</p>
     <div id="status" class="status" hidden></div>
     <form id="searchForm" class="form inline">
-      <label>Name<input name="name" autocapitalize="words" autocorrect="off" placeholder="Charizard"></label>
-      <label class="narrow">Number<input name="number" autocapitalize="characters" autocorrect="off" placeholder="4/102"></label>
+      <label>Name<input name="name" autocapitalize="words" autocorrect="off" placeholder="${mtg ? 'Lightning Bolt' : 'Charizard'}"></label>
+      <label class="narrow">${mtg ? 'Set &amp; number' : 'Number'}<input name="number" autocapitalize="characters" autocorrect="off" placeholder="${mtg ? 'MKM 123' : '4/102'}"></label>
       <button class="btn primary" type="submit">Find</button>
     </form>
     <div id="results"></div>
@@ -111,6 +114,14 @@ function addRaw(el) {
       const found = detectCard(photos.img);
       // the outline may be a sleeve or toploader around the card, or a binder pocket: all of those
       cardFps = found ? [...scanCrops(photos.img, found, 1), ...scanCrops(photos.img, found, 2)].map(fingerprint) : null;
+      if (mtg) {
+        const r = await readMtgCard(found ? cropCard(photos.img, found.box, 1000) : photos.img, status);
+        form.name.value = r.name;
+        form.number.value = r.set && r.number ? `${r.set.toUpperCase()} ${r.number}` : '';
+        status(r.name || r.number ? '' : 'Couldn’t read the card. Type the name, or the set code and number, and tap Find.');
+        if (r.name || (r.set && r.number)) await search();
+        return;
+      }
       const r = await readCard(found ? cropCard(photos.img, found.box, 1000) : photos.img, status);
       form.name.value = r.name;
       form.number.value = r.number ? `${r.number}${r.total ? '/' + r.total : ''}` : '';
@@ -127,7 +138,39 @@ function addRaw(el) {
     search();
   });
 
+  // Magic: name and/or "MKM 123" on Scryfall; a photo then ranks the results by picture.
+  async function searchMtg() {
+    const name = form.name.value.trim();
+    const sn = parseSetNumber(form.number.value);
+    if (!name && !sn) return status('Enter a name, or a set code and number like MKM 123.');
+    const box = $('#results', el);
+    $('#confirm', el).innerHTML = '';
+    box.innerHTML = `<p class="muted">Searching…</p>`;
+    let results = await findMtgCandidates({ name, set: sn?.set, number: sn?.number }, { limit: cardFps ? 200 : 60, fuzzy: !!cardFps }).catch((e) => {
+      box.innerHTML = `<p class="error-text">${esc(e.message)}</p>`;
+      return null;
+    });
+    if (!results) return;
+    let lookalike = null;
+    if (cardFps && results.length) {
+      box.innerHTML = `<p class="muted">Comparing ${results.length} cards with your photo…</p>`;
+      const ranked = rank(cardFps, await withFingerprints(results));
+      const score = new Map(ranked.map((r) => [r.id, r.score]));
+      // the printing named by the set code and number goes first among look-alikes
+      const exact = results.find((r) => r.exact);
+      results.sort((a, b) => (score.get(a.id) ?? 99) - (score.get(b.id) ?? 99));
+      lookalike = confident(ranked)?.id || null;
+      if (exact && lookalike && results.find((r) => r.id === lookalike)?.name === exact.name) {
+        lookalike = exact.id;
+        results = [exact, ...results.filter((r) => r.id !== exact.id)];
+      }
+      results = results.slice(0, 40);
+    }
+    return showResults(results, lookalike);
+  }
+
   async function search(rankBy) {
+    if (mtg) return searchMtg();
     const name = form.name.value.trim();
     const raw = form.number.value.trim();
     const parsed = parseCollectorNumber(raw) || { number: raw.split('/')[0] || '', total: raw.split('/')[1] || '' };
@@ -163,14 +206,19 @@ function addRaw(el) {
       lookalike = confident(ranked)?.id || null;
       rankBy = null; // the picture ranks better than the text
     }
-    if (!results.length) {
-      box.innerHTML = `<p class="muted">No match. Check the spelling, or try just the name.</p>`;
-      return;
-    }
     // Rank by the whole OCR'd title line ("Dark Charizard") rather than the search word.
     if (rankBy && rankBy !== name) {
       const score = (c) => nameScore(rankBy, c.name) + (c.totalMatch ? 0.5 : 0);
       results.sort((a, b) => score(b) - score(a));
+    }
+    return showResults(results, lookalike);
+  }
+
+  function showResults(results, lookalike) {
+    const box = $('#results', el);
+    if (!results.length) {
+      box.innerHTML = `<p class="muted">No match. Check the spelling, or try just the name.</p>`;
+      return;
     }
     box.innerHTML = `<h2 class="section-title">Which one is it? <span class="muted small">${results.length} match${results.length === 1 ? '' : 'es'}</span></h2>
       <div class="cand-list">${results
@@ -265,6 +313,7 @@ function addRaw(el) {
         marketPrice: v?.usd || 0,
         condition: f.condition.value,
         qty: Math.max(1, parseInt(f.qty.value, 10) || 1),
+        ...(mtg ? { game: 'mtg' } : {}),
         ...inCol(),
       };
       await busy(e.submitter, () => store.addItem(item, photos));
@@ -290,7 +339,7 @@ function addGraded(el) {
       <label>Cert number<input name="cert" inputmode="numeric" pattern="[0-9]{6,10}" required placeholder="12345678"></label>
       <a id="verify" class="link-more" target="_blank" rel="noopener" hidden>Check this cert on psacard.com ↗</a>
       <label>Grade<select name="grade">${PSA_GRADES.map((g) => `<option>${g}</option>`).join('')}</select></label>
-      <label>Card name<input name="name" required autocapitalize="words" placeholder="Charizard"></label>
+      <label>Card name<input name="name" required autocapitalize="words" placeholder="${isMtg() ? 'Black Lotus' : 'Charizard'}"></label>
       <button type="button" class="btn" id="findCard">Find card (for picture and set)</button>
       <div id="gResults"></div>
       <label>Your price (USD)<input name="manualPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></label>
@@ -325,7 +374,8 @@ function addGraded(el) {
 
   $('#findCard', el).addEventListener('click', async (e) => {
     const box = $('#gResults', el);
-    const results = await busy(e.target, () => findCandidates({ name: f.name.value }), 'Searching…').catch(() => []);
+    const find = () => (isMtg() ? findMtgCandidates({ name: f.name.value }) : findCandidates({ name: f.name.value }));
+    const results = await busy(e.target, find, 'Searching…').catch(() => []);
     box.innerHTML = results.length
       ? `<div class="cand-list">${results
           .map((c, i) => `<button type="button" class="cand" data-i="${i}"><img alt="" loading="lazy" ${c.image ? `src="${esc(c.image)}"` : ''}><span class="cand-name">${esc(c.name)}</span><span class="cand-sub">${esc(c.setName || '')} · #${esc(c.number)}</span></button>`)
@@ -365,16 +415,21 @@ function addGraded(el) {
 
 const PRODUCT_TYPES = ['Booster Box', 'Elite Trainer Box', 'Booster Bundle', 'Booster Pack', 'Collection Box', 'Tin', 'Blister Pack', 'Build & Battle', 'Premium Collection', 'Other'];
 
+/** A set's logo URL: TCGdex gives it without the extension, Scryfall a full (SVG) URL. */
+export const setLogoUrl = (s) => s.logoUrl || (s.logo ? `${s.logo}.webp` : null);
+
 function addSealed(el) {
+  const mtg = isMtg();
+  const types = mtg ? MTG_PRODUCT_TYPES : PRODUCT_TYPES;
   let photos = null;
   let set = null;
   el.innerHTML = `
     <header class="page-head"><a class="back" href="${backTo()}">‹ Back</a><h1>Sealed product</h1></header>
     <form id="sForm" class="form">
-      <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. Evolving Skies"></label>
+      <label>Set<input name="set" autocomplete="off" autocapitalize="words" placeholder="Search sets, e.g. ${mtg ? 'Bloomburrow' : 'Evolving Skies'}"></label>
       <div id="setList" class="set-list"></div>
-      <label>Product<select name="productType">${PRODUCT_TYPES.map((t) => `<option>${t}</option>`).join('')}</select></label>
-      <label>Name<input name="name" required placeholder="Evolving Skies Booster Box"></label>
+      <label>Product<select name="productType">${types.map((t) => `<option>${t}</option>`).join('')}</select></label>
+      <label>Name<input name="name" required placeholder="${mtg ? 'Bloomburrow Play Booster Box' : 'Evolving Skies Booster Box'}"></label>
       <label>Quantity<input name="qty" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
       <label>Price per unit (USD)<input name="manualPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></label>
       ${photoField('Add a photo (optional)')}
@@ -394,10 +449,10 @@ function addSealed(el) {
     const box = $('#setList', el);
     autoName();
     if (q.length < 2) return (box.innerHTML = '');
-    const sets = await getSets().catch(() => []);
+    const sets = await (mtg ? getMtgSets() : getSets()).catch(() => []);
     const hits = sets.filter((s) => s.name.toLowerCase().includes(q)).slice(-12).reverse(); // newest first
     box.innerHTML = hits
-      .map((s, i) => `<button type="button" class="set-opt" data-i="${i}">${s.logo ? `<img src="${esc(s.logo)}.webp" alt="">` : ''}<span>${esc(s.name)}</span></button>`)
+      .map((s, i) => `<button type="button" class="set-opt" data-i="${i}">${setLogoUrl(s) ? `<img src="${esc(setLogoUrl(s))}" alt=""${mtg ? ' class="mtg-icon"' : ''}>` : ''}<span>${esc(s.name)}</span></button>`)
       .join('');
     $$('.set-opt', box).forEach((b) =>
       b.addEventListener('click', () => {
@@ -425,7 +480,7 @@ function addSealed(el) {
       productType: f.productType.value,
       setId: set?.id || null,
       setName: set?.name || f.set.value.trim(),
-      image: set?.logo ? `${set.logo}.webp` : null,
+      image: set ? setLogoUrl(set) : null,
       qty: Math.max(1, parseInt(f.qty.value, 10) || 1),
       manualPrice: Number(f.manualPrice.value) || 0,
       ...inCol(),

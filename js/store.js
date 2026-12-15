@@ -14,6 +14,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { summarize, mainOf, todayISO, cardKey, refreshPrices, UNSORTED } from './pricing.js';
+import { game, gameOf, chosen, setGame } from './game.js';
 
 const CACHE_KEY = 'binder.cache2';
 const PHOTO_CACHE = 'binder-photos-v2';
@@ -162,6 +163,8 @@ export async function load() {
     state.collection = { version: 2, items, collections: colRows.map((r) => r.data) };
     state.history = { version: 1, snapshots: snapRows.map((r) => ({ ...r.data, date: r.date })) };
     state.prices = await loadPrices(items);
+    // Someone who only has Magic cards starts on the Magic side.
+    if (!chosen() && items.length && items.every((i) => gameOf(i) === 'mtg')) setGame('mtg');
     Object.assign(state, { origin: 'db', error: null });
     saveCache();
   } catch (err) {
@@ -175,10 +178,14 @@ export async function load() {
 
 // ---------------------------------------------------------------- derived values
 
-export const items = () => state.collection.items;
-export const findItem = (id) => items().find((i) => i.id === id);
-export const collections = () => state.collection.collections;
-export const findCollection = (id) => collections().find((c) => c.id === id);
+// Pokémon and Magic are two separate portfolios: items() and collections() are those of the
+// game switched on (game.js). allItems() / allCollections() are both, for saving.
+export const allItems = () => state.collection.items;
+export const allCollections = () => state.collection.collections;
+export const items = () => allItems().filter((i) => gameOf(i) === game());
+export const findItem = (id) => allItems().find((i) => i.id === id);
+export const collections = () => allCollections().filter((c) => gameOf(c) === game());
+export const findCollection = (id) => allCollections().find((c) => c.id === id);
 /** Items of one sub-collection; UNSORTED for the ones in none. */
 export const itemsIn = (colId) =>
   items().filter((i) => (colId === UNSORTED ? !i.collectionId || !findCollection(i.collectionId) : i.collectionId === colId));
@@ -190,9 +197,16 @@ export const summary = () => summarize(items(), state.prices, collections());
  * With a group id: that sub-collection's own value over time. Without: the main portfolio,
  * re-totalled under today's "leave out of main portfolio" settings.
  */
+// A day's snapshot holds the Pokémon portfolio at the top level (as it always has) and the
+// Magic one under `mtg`.
+const gameSnapshots = () =>
+  game() === 'mtg'
+    ? state.history.snapshots.filter((s) => s.mtg).map((s) => ({ date: s.date, ...s.mtg }))
+    : state.history.snapshots.filter((s) => s.total != null);
+
 export function series(groupId) {
   const live = summary();
-  const snaps = state.history.snapshots.filter((s) => s.date !== todayISO());
+  const snaps = gameSnapshots().filter((s) => s.date !== todayISO());
   if (items().length) snaps.push({ date: todayISO(), ...live, live: true });
   if (!groupId) return snaps.map((s) => ({ ...s, ...mainOf(s, collections(), items()) }));
   const members = itemsIn(groupId);
@@ -258,6 +272,7 @@ export async function addItems(entries) {
   const at = now();
   for (const { item, photos } of entries) {
     item.addedAt ||= at;
+    if (game() === 'mtg') item.game ||= 'mtg'; // added on the Magic side: a Magic item
     if (!photos?.full) continue;
     item.photo = `photos/${item.id}.jpg`;
     item.thumb = `photos/${item.id}.thumb.jpg`;
@@ -269,6 +284,12 @@ export async function addItems(entries) {
   await putRows('items', added);
   const ids = new Set(added.map((i) => i.id));
   applyLocal((list) => [...list.filter((i) => !ids.has(i.id)), ...added]);
+}
+
+/** Switch between the Pokémon and Magic portfolios. */
+export function switchGame(g) {
+  setGame(g);
+  emit();
 }
 
 /**
@@ -314,7 +335,7 @@ export async function deleteItem(id) {
 // ---------------------------------------------------------------- sub-collections
 
 export async function createCollection(c) {
-  const col = { ...c, createdAt: now() };
+  const col = { ...c, ...(game() === 'mtg' ? { game: 'mtg' } : {}), createdAt: now() };
   await putRows('collections', [col]);
   applyLocal(undefined, (cols) => [...cols, col]);
   return col;
