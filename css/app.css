@@ -339,3 +339,13 @@ body.signed-out .tabbar { display: none; }
 .auth-icon { width: 72px; height: 72px; border-radius: 16px; margin: 0 auto; }
 .inline-details { margin: 8px 0; }
 .inline-details summary { cursor: pointer; color: var(--text-secondary); margin-bottom: 8px; }
+
+/* Pokémon / Magic switch. The Magic side gets its own accent, so it's clear which portfolio is showing. */
+.game-switch { margin: 0 0 14px; }
+.panel .game-switch { margin: 0 0 8px; }
+body.game-mtg { --accent: #b4471d; }
+@media (prefers-color-scheme: dark) {
+  body.game-mtg { --accent: #e0703a; }
+  /* Scryfall's set symbols are black SVGs */
+  img[src*="svgs.scryfall.io"] { filter: invert(1); }
+}
