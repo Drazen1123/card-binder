@@ -7,7 +7,7 @@
 //    ~5 MB OCR download should happen once, not on every scan.
 //  - GitHub API and price APIs: never cached here (always need fresh answers).
 
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL = `binder-shell-${VERSION}`;
 const RUNTIME = `binder-runtime-${VERSION}`;
 const SHELL_FILES = [
@@ -27,6 +27,8 @@ const SHELL_FILES = [
   'js/image.js',
   'js/ocr.js',
   'js/pricing.js',
+  'js/mtg.js',
+  'js/game.js',
   'js/store.js',
   'js/util.js',
   'assets/card-names.json',

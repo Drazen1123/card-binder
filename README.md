@@ -1,6 +1,6 @@
 # Master Setter
 
-A Pokémon card collection tracker that installs on an iPhone home screen. Hold your phone over a card and
+A Pokémon (and Magic: The Gathering) card collection tracker that installs on an iPhone home screen. Hold your phone over a card and
 it is recognised and added on its own, no photo button. Everything is re-priced daily, so you can watch the
 collection's value over time. Friends can make their own account in the same app; every collection is private.
 
@@ -18,6 +18,8 @@ collection's value over time. Friends can make their own account in the same app
 - **PSA graded:** scan or type the cert number, pick the grade, and enter your own price.
 - **Sealed:** search the set, pick the product type (booster box, ETB…), set the quantity, and enter your own price per unit.
 - **Charts:** total value over time (30D/90D/1Y/All), value by type, and a price history for each item. Each chart has a table view.
+- **Magic: The Gathering:** a switch at the top (*Pokémon | Magic*) turns the whole app to a separate Magic
+  portfolio, with its own cards, collections, master sets, value and chart. See [Magic cards](#magic-cards).
 - **Accounts:** sign up with a username, email and password. Each account sees only its own cards, photos and history.
 - **Cost:** $0. Static hosting on GitHub Pages, a free Supabase project (database, sign-in, photos), a free GitHub
   Action for the daily prices, free card APIs.
@@ -68,6 +70,25 @@ same set are matched in under a second with no OCR. In a master set this happens
 **Variants can't be seen by the camera.** Holo, reverse holo and the ball patterns look nearly alike on a phone camera, so the scanner
 picks the variant: in a master set, the next one you're missing (scan the same card twice and you get the normal,
 then the reverse holo); otherwise the most common one. It's one tap to change on the strip.
+
+### Magic cards
+
+Switch to **Magic** at the top of the Value or Cards tab (or in Settings). The app then shows only Magic cards: a
+second portfolio with its own total, chart, collections and master sets. Switch back to **Pokémon** and nothing of
+it shows. Each phone remembers the side it was on; someone who only has Magic cards starts on Magic.
+
+- **Card data and prices** come from [Scryfall](https://scryfall.com/docs/api) (free, no key): TCGplayer market
+  price per finish (**non-foil**, **foil**, **etched foil**) × condition, re-priced by the same daily job.
+- **Kept apart on purpose.** Magic items and collections are marked `game: "mtg"`. The scanner in Pokémon mode only
+  ever compares against TCGdex's Pokémon pictures, and in Magic mode only against Scryfall's Magic pictures, so a
+  card of the other game can't be added.
+- **Scanning:** in a Magic master set it compares with that set's cards, like Pokémon. With no set chosen it reads
+  the name (top left) and, on cards from 2019 on, the set code and number (bottom left, e.g. `DMU • EN`, `107/281`),
+  before adding: the same artwork is often printed in several sets, and the set code says which printing it is.
+  Without it, the regular printing is taken over promos and special versions; the others are under *Not this card?*.
+- **Master sets:** every card of the set, non-foil and foil (each card in the finishes it was printed in). Options:
+  *Count foils*, *Count special versions* (borderless, showcase, extended art, promos).
+- **Search:** by name, or set code and number (`MKM 123`).
 
 ---
 
@@ -207,6 +228,8 @@ To ship a change to the app, bump `VERSION` in `sw.js` so installed copies refre
 ## Known limits
 
 - Recognition is for English cards with an official image on TCGdex. Very new promos may have none yet: use search.
+- Magic cards from before 2019 have no set code printed on them: identical-art reprints are then told apart by
+  picture only, and the regular printing is assumed. Pick another under *Not this card?*.
 - Sleeves, toploaders and binder pages work: the scanner finds the nested outlines (pocket, toploader, card), evens
   out reflections, and compares which way the lines of the art run, which holo foil and plastic change little.
   Hold the phone straight above the card: from an angle the card looks squashed. Strong glare still slows it down.
